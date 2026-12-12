@@ -26,15 +26,33 @@ TIMEOUT = 10  # saniye, cevap vermeyen site tum isi durdurmasin
 
 # Haber kaynaklari (hepsi 12.12.2026'da denendi, calisiyor)
 RSS_SOURCES = [
+    # Gundem
     {"name": "Anadolu Ajansi", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
     {"name": "TRT Haber", "url": "https://www.trthaber.com/manset_articles.rss"},
     {"name": "NTV", "url": "https://www.ntv.com.tr/gundem.rss"},
-    {"name": "BBC Turkce", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
     {"name": "Hurriyet", "url": "https://www.hurriyet.com.tr/rss/anasayfa"},
     {"name": "Haberturk", "url": "https://www.haberturk.com/rss"},
+    {"name": "Sozcu", "url": "https://www.sozcu.com.tr/rss/tum-haberler.xml"},
+    {"name": "Cumhuriyet", "url": "https://www.cumhuriyet.com.tr/rss/son_dakika.xml"},
+    {"name": "Sabah", "url": "https://www.sabah.com.tr/rss/anasayfa.xml"},
+    {"name": "Milliyet", "url": "https://www.milliyet.com.tr/rss/rssnew/sondakikarss.xml"},
+    {"name": "CNN Turk", "url": "https://www.cnnturk.com/feed/rss/all/news"},
+    # Dunya
+    {"name": "BBC Turkce", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
+    {"name": "Euronews Turkce", "url": "https://tr.euronews.com/rss"},
+    {"name": "DW Turkce", "url": "https://rss.dw.com/rdf/rss-tur-all"},
+    # Ekonomi
+    {"name": "Bloomberg HT", "url": "https://www.bloomberght.com/rss"},
+    {"name": "Dunya", "url": "https://www.dunya.com/rss"},
+    # Spor
+    {"name": "TRT Haber Spor", "url": "https://www.trthaber.com/spor_articles.rss"},
+    # Saglik
+    {"name": "NTV Saglik", "url": "https://www.ntv.com.tr/saglik.rss"},
+    # Teknoloji
     {"name": "Webtekno", "url": "https://www.webtekno.com/rss.xml"},
     {"name": "ShiftDelete.Net", "url": "https://shiftdelete.net/feed"},
     {"name": "DonanimHaber", "url": "https://www.donanimhaber.com/rss/tum/"},
+    {"name": "Webrazzi", "url": "https://webrazzi.com/feed"},
 ]
 
 
@@ -98,7 +116,8 @@ def fetch_rss(source):
             title=entry.title,
             url=entry.link,
             source=source["name"],
-            published_at=struct_to_datetime(entry.get("published_parsed")),
+            # Bazi siteler (ornek: DW) tarihi "published" yerine "updated" alaninda gonderiyor
+            published_at=struct_to_datetime(entry.get("published_parsed") or entry.get("updated_parsed")),
             description=clean_html(entry.get("summary")),
             image_url=find_image(entry),
         ))
