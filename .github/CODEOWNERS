@@ -1,20 +1,19 @@
 # Code owners are automatically requested for review when a PR changes their files.
-# For now everything belongs to @aeyturak.
-# When teammates' GitHub usernames are known, uncomment and fill the lines below.
+# Files not listed below belong to @aeyturak.
 # (Later lines override earlier ones.)
 
 *                    @aeyturak
 
 # Person 1 - project lead, backend, database
-# /app/routes/       @username1
-# /app/models.py     @username1
+/app/routes/         @ezgiscodess
+/app/models.py       @ezgiscodess
 
 # Person 2 - news APIs, RSS, data processing
-# /app/services/fetcher.py   @aeyturak
+/app/services/fetcher.py   @aeyturak
 
 # Person 3 - AI, personalization
-# /app/services/ai.py        @username3
+/app/services/ai.py        @FurkanAnc
 
 # Person 4 - frontend, UI
-# /app/templates/    @username4
-# /app/static/       @username4
+/app/templates/      @baryys
+/app/static/         @baryys
