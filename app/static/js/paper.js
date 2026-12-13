@@ -1,92 +1,16 @@
 import {api} from './api.js';
-import {content, dateText, documentView, inputField, link, node, renderSource, status, timestampFormat} from './dom.js';
+import {content, dateText, link, node, renderSource, status} from './dom.js';
+import {masthead, setEditionLabels} from './masthead.js';
 import {navigate, setRenderer} from './navigation.js';
 import {categories, setCategories, setUser, user} from './session.js';
+import {archiveView} from './views/archive.js';
+import {authView} from './views/auth.js';
+import {article, figure, storyTitle} from './views/cards.js';
+import {preferencesView} from './views/preferences.js';
+import {savedView} from './views/saved.js';
+import {storyView} from './views/story.js';
 
-const dateLabel = document.querySelector('#paper-date');
-const editionLabel = document.querySelector('#edition-label');
-const account = document.querySelector('#account');
-const menu = document.querySelector('#categories');
-const photoPage = 'https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg';
 let revision = 0;
-
-function masthead(route, category, editionId) {
-  account.replaceChildren();
-  const items = user
-    ? [['Gazetem', 'gazete'], ['Arşiv', 'arsiv'], ['Kaydedilenler', 'kaydedilenler'], ['İlgi alanlarım', 'tercihler']]
-    : [['Giriş yap', 'giris'], ['Kayıt ol', 'kayit']];
-  items.forEach(([label, slug]) => {
-    const item = link(label, '#' + slug);
-    if (slug === route) item.setAttribute('aria-current', 'page');
-    account.append(item);
-  });
-  if (user) {
-    const logout = node('button', 'Çıkış', 'link-button');
-    logout.onclick = async () => {
-      try {
-        await api('/auth/logout', {method: 'POST'});
-        setUser(null);
-        navigate('#gazete');
-      } catch (error) {
-        content.prepend(status(error.message, true));
-      }
-    };
-    account.append(logout);
-  }
-  menu.replaceChildren();
-  for (const [slug, label] of Object.entries({'': 'Ön Sayfa', ...categories})) {
-    const front = editionId ? '#sayi/' + editionId : '#gazete';
-    const categoryPath = '#kategori/' + slug + (editionId ? '/' + editionId : '');
-    const item = link(label, slug ? categoryPath : front);
-    if (slug === category || (!slug && ['gazete', 'sayi'].includes(route))) {
-      item.setAttribute('aria-current', 'page');
-    }
-    menu.append(item);
-  }
-}
-
-function figure(story) {
-  const frame = node('figure');
-  const src = new URL(story.image_url, location.origin);
-  if (src.origin !== location.origin && src.protocol !== 'https:') return frame;
-  const image = node('img');
-  image.alt = story.demo ? 'İstanbul Boğazı’nda kıyıya uzanan şehir manzarası' : story.title;
-  image.src = src.href;
-  image.addEventListener('error', () => {
-    image.remove();
-    frame.prepend(node('p', 'Fotoğraf yüklenemedi.', 'status'));
-  });
-  const caption = node('figcaption');
-  if (story.demo) {
-    caption.append(link(story.image_credit, photoPage, true), ' · ',
-      link('Lisans', 'https://creativecommons.org/licenses/by/2.0/', true));
-  } else {
-    caption.textContent = story.image_credit;
-  }
-  frame.append(image, caption);
-  return frame;
-}
-
-function storyPath(story, edition) {
-  if (edition?.id) return '#haber/' + edition.id + '/' + story.id;
-  if (edition) return '#demo-haber/' + story.id;
-  return '#kayitli-haber/' + story.id + '/' + story.article_id;
-}
-
-function storyTitle(story, edition, tag) {
-  const title = node(tag);
-  const anchor = link(story.title, storyPath(story, edition));
-  anchor.className = 'headline-link';
-  title.append(anchor);
-  return title;
-}
-
-function article(story, edition, className) {
-  const item = node('article', null, className);
-  item.append(node('p', categories[story.category], 'kicker'), storyTitle(story, edition, 'h3'),
-    node('p', story.summary));
-  return item;
-}
 
 const chatToggle = document.querySelector('#chat-toggle');
 const chatDialog = document.querySelector('#edition-chat');
@@ -245,9 +169,8 @@ function aiPanel(aside) {
 
 function newspaper(edition, category) {
   setChatEdition(edition);
-  dateLabel.textContent = dateText(edition.date);
-  editionLabel.textContent = (edition.demo ? 'Demo · ' : '') + 'Sayı ' + edition.version +
-    (edition.id ? ' · N° ' + edition.id : '');
+  setEditionLabels(dateText(edition.date), (edition.demo ? 'Demo · ' : '') + 'Sayı ' + edition.version +
+    (edition.id ? ' · N° ' + edition.id : ''));
   if (category) {
     const section = node('section', null, 'section');
     const grid = node('div', null, 'story-grid');
@@ -306,135 +229,6 @@ function newspaper(edition, category) {
   return layout;
 }
 
-function authView(register) {
-  const view = documentView(register ? 'Kayıt Ol' : 'Giriş Yap');
-  const form = node('form', null, 'stack');
-  const [emailField, email] = inputField('E-posta', {type: 'email', required: true, autocomplete: 'email'});
-  const [passwordField, password] = inputField('Şifre', {
-    type: 'password', required: true, minLength: 8, maxLength: 128,
-    autocomplete: register ? 'new-password' : 'current-password'
-  });
-  const button = node('button', register ? 'Kayıt ol' : 'Giriş yap');
-  const feedback = status('');
-  form.append(emailField, passwordField, button, feedback);
-  view.append(form);
-  if (!register) {
-    view.append(node('p', 'Demo hesapları: teknoloji@example.test veya ekonomi@example.test'));
-    view.append(node('p', 'Demo şifresi: DemoGazete2026!'));
-  }
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    feedback.textContent = 'İşleniyor…';
-    try {
-      setUser(await api('/auth/' + (register ? 'register' : 'login'), {
-        method: 'POST', body: {email: email.value, password: password.value}
-      }));
-      navigate('#tercihler');
-    } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  };
-  return view;
-}
-
-function preferencesView(profile) {
-  const view = documentView('İlgi Alanlarım');
-  const form = node('form', null, 'stack');
-  const fieldset = node('fieldset');
-  fieldset.append(node('legend', 'Takip ettiğiniz kategoriler'));
-  const choices = node('div', null, 'checks');
-  Object.entries(categories).forEach(([slug, label]) => {
-    const option = node('label');
-    const check = node('input');
-    Object.assign(check, {type: 'checkbox', value: slug, checked: profile.interests.includes(slug)});
-    option.append(check, ' ' + label);
-    choices.append(option);
-  });
-  fieldset.append(choices);
-  const [field, words] = inputField('Anahtar kelimeler (virgülle ayırın)', {
-    type: 'text', value: profile.keywords.join(', '), placeholder: 'Örn. Galatasaray, yapay zekâ'
-  });
-  const button = node('button', 'Kaydet ve gazeteyi aç');
-  const feedback = status('');
-  form.append(fieldset, field, button, feedback);
-  view.append(form);
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    try {
-      setUser(await api('/preferences', {method: 'PUT', body: {
-        interests: Array.from(choices.querySelectorAll(':checked'), (option) => option.value),
-        keywords: words.value.split(',').map((word) => word.trim()).filter(Boolean)
-      }}));
-      navigate('#gazete');
-    } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  };
-  return view;
-}
-
-function storyView(story, editionId, saveId) {
-  const view = documentView(story.title);
-  view.prepend(node('p', (story.demo ? 'Demo · ' : '') + categories[story.category], 'kicker'));
-  view.append(node('p', story.summary, 'dek'));
-  if (story.image_url) view.append(figure(story));
-  view.append(node('h2', 'Yayıncılar ve kaynaklar'));
-  const entries = node('ul', null, 'entries');
-  for (const source of story.sources) {
-    const item = node('li');
-    item.append(node('p', source.publisher, 'meta'), renderSource(source, source.title));
-    if (source.published_at) item.append(node('time', timestampFormat.format(new Date(source.published_at))));
-    if (source.summary && source.summary !== story.summary) item.append(node('p', source.summary));
-    entries.append(item);
-  }
-  view.append(entries);
-  if (user) {
-    const actions = node('div', null, 'actions');
-    const feedback = status('');
-    const button = node('button', saveId ? 'Kaydı kaldır' : 'Haberi kaydet');
-    button.onclick = async () => {
-      button.disabled = true;
-      try {
-        if (saveId) {
-          await api('/saved/' + saveId, {method: 'DELETE'});
-          navigate('#kaydedilenler');
-        } else {
-          await api('/articles/' + story.article_id + '/interactions', {method: 'POST', body: {action: 'save'}});
-          feedback.textContent = 'Haber kaydedildi.';
-        }
-      } catch (error) {
-        feedback.textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    };
-    actions.append(button, feedback);
-    view.append(actions);
-  }
-  view.append(link('Gazeteye dön', editionId ? '#sayi/' + editionId : '#gazete'));
-  return view;
-}
-
-function archiveView(editions) {
-  const view = documentView('Gazete Arşivi');
-  const list = node('ul', null, 'entries');
-  if (!editions.length) view.append(node('p', 'Arşivde henüz sayı yok.'));
-  for (const edition of editions) {
-    const item = node('li');
-    item.append(node('p', dateText(edition.date) + ' · Sürüm ' + edition.version, 'meta'),
-      link(edition.headline || 'Gazeteyi aç', '#sayi/' + edition.id));
-    list.append(item);
-  }
-  view.append(list);
-  return view;
-}
-
 async function render() {
   const current = ++revision;
   const [route, first, second] = location.hash.slice(1).split('/');
@@ -446,8 +240,7 @@ async function render() {
   }
   const editionId = route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
   masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
-  editionLabel.textContent = 'Kişisel gazeteniz';
-  dateLabel.textContent = 'Günlük gazete';
+  setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
   content.replaceChildren(status('Yükleniyor…'));
   let view;
   try {
@@ -456,13 +249,8 @@ async function render() {
       view = authView(false);
     } else if (route === 'tercihler') view = preferencesView(await api('/preferences'));
     else if (route === 'arsiv') view = archiveView(await api('/editions'));
-    else if (route === 'kaydedilenler') {
-      const stories = await api('/saved');
-      view = documentView('Kaydedilen Haberler');
-      const list = node('div', null, 'entries');
-      stories.forEach((story) => list.append(article(story, null, 'short-item')));
-      view.append(stories.length ? list : node('p', 'Henüz kaydedilmiş haber yok.'));
-    } else if (route === 'haber' || route === 'demo-haber' || route === 'kayitli-haber') {
+    else if (route === 'kaydedilenler') view = savedView(await api('/saved'));
+    else if (route === 'haber' || route === 'demo-haber' || route === 'kayitli-haber') {
       const path = route === 'haber' ? '/editions/' + first + '/stories/' + second :
         route === 'demo-haber' ? '/demo/stories/' + first : '/stories/' + first;
       const story = await api(path);
