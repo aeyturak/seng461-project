@@ -13,6 +13,7 @@ import re
 import sys
 from calendar import timegm
 from datetime import datetime, timezone
+from urllib.parse import unquote, urlsplit
 
 import feedparser
 import requests
@@ -25,6 +26,7 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (SENG461 student project news reader)"}
 TIMEOUT = 10  # saniye, cevap vermeyen site tum isi durdurmasin
 
 # Haber kaynaklari (hepsi 12.12.2026'da denendi, calisiyor)
+# "category": tek konulu sitelerin kategorisi. Linkte kategori yazmiyorsa bu kullanilir.
 RSS_SOURCES = [
     # Gundem
     {"name": "Anadolu Ajansi", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
@@ -39,21 +41,52 @@ RSS_SOURCES = [
     {"name": "CNN Turk", "url": "https://www.cnnturk.com/feed/rss/all/news"},
     # Dunya
     {"name": "BBC Turkce", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
-    {"name": "Euronews Turkce", "url": "https://tr.euronews.com/rss"},
+    {"name": "Euronews Turkce", "url": "https://tr.euronews.com/rss", "category": "dunya"},
     {"name": "DW Turkce", "url": "https://rss.dw.com/rdf/rss-tur-all"},
     # Ekonomi
-    {"name": "Bloomberg HT", "url": "https://www.bloomberght.com/rss"},
-    {"name": "Dunya", "url": "https://www.dunya.com/rss"},
+    {"name": "Bloomberg HT", "url": "https://www.bloomberght.com/rss", "category": "ekonomi"},
+    {"name": "Dunya", "url": "https://www.dunya.com/rss", "category": "ekonomi"},
     # Spor
-    {"name": "TRT Haber Spor", "url": "https://www.trthaber.com/spor_articles.rss"},
+    {"name": "TRT Haber Spor", "url": "https://www.trthaber.com/spor_articles.rss", "category": "spor"},
     # Saglik
-    {"name": "NTV Saglik", "url": "https://www.ntv.com.tr/saglik.rss"},
+    {"name": "NTV Saglik", "url": "https://www.ntv.com.tr/saglik.rss", "category": "saglik"},
     # Teknoloji
-    {"name": "Webtekno", "url": "https://www.webtekno.com/rss.xml"},
-    {"name": "ShiftDelete.Net", "url": "https://shiftdelete.net/feed"},
-    {"name": "DonanimHaber", "url": "https://www.donanimhaber.com/rss/tum/"},
-    {"name": "Webrazzi", "url": "https://webrazzi.com/feed"},
+    {"name": "Webtekno", "url": "https://www.webtekno.com/rss.xml", "category": "teknoloji"},
+    {"name": "ShiftDelete.Net", "url": "https://shiftdelete.net/feed", "category": "teknoloji"},
+    {"name": "DonanimHaber", "url": "https://www.donanimhaber.com/rss/tum/", "category": "teknoloji"},
+    {"name": "Webrazzi", "url": "https://webrazzi.com/feed", "category": "teknoloji"},
 ]
+
+# Sitemizdeki kategoriler: gundem, dunya, ekonomi, spor, saglik, teknoloji, bilim, kultur-sanat
+# Linkin icindeki klasor adi -> bizim kategorimiz.
+# Ornek: aa.com.tr/tr/ekonomi/... -> ekonomi, trthaber.com/haber/spor/... -> spor
+URL_CATEGORIES = {
+    "gundem": "gundem", "turkiye": "gundem", "siyaset": "gundem", "politika": "gundem",
+    "dunya": "dunya",
+    "ekonomi": "ekonomi", "finans": "ekonomi", "sektorler": "ekonomi",
+    "spor": "spor", "sporarena": "spor",
+    "saglik": "saglik",
+    "teknoloji": "teknoloji", "bilim-teknoloji": "teknoloji",
+    "bilim": "bilim",
+    "kultur-sanat": "kultur-sanat", "magazin": "kultur-sanat", "kelebek": "kultur-sanat",
+}
+
+# Linkinde bu klasorler olan kayitlar haber degil (reklam), hic almiyoruz
+SKIP_SECTIONS = {"advertorial"}
+
+# NewsData.io'nun kategorileri -> bizim kategorimiz ("top" gibi genel olanlar yok)
+NEWSDATA_CATEGORIES = {
+    "politics": "gundem", "domestic": "gundem", "crime": "gundem",
+    "world": "dunya",
+    "business": "ekonomi",
+    "sports": "spor",
+    "health": "saglik",
+    "technology": "teknoloji",
+    "science": "bilim",
+    "entertainment": "kultur-sanat",
+}
+
+DESCRIPTION_LIMIT = 500  # haberin tamamini degil, sadece kisa aciklamasini tutuyoruz
 
 
 # ---------- yardimci fonksiyonlar ----------
@@ -87,8 +120,29 @@ def find_image(entry):
     return None
 
 
-def make_article(title, url, source, published_at, description, image_url):
-    """Tum kaynaklar icin ortak haber formati."""
+def shorten(text, limit=DESCRIPTION_LIMIT):
+    """Uzun aciklamayi kelime ortasindan bolmeden kisaltir."""
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def url_sections(url):
+    """Linkin klasorlerini dondurur. Ornek: .../tr/ekonomi/haber-adi -> ["tr", "ekonomi", "haber-adi"]"""
+    return [unquote(part).lower() for part in urlsplit(url).path.split("/") if part]
+
+
+def category_from_url(url):
+    """Linkte bilinen bir kategori klasoru varsa onu dondurur, yoksa None."""
+    for part in url_sections(url):
+        if part in URL_CATEGORIES:
+            return URL_CATEGORIES[part]
+    return None
+
+
+def make_article(title, url, source, published_at, description, image_url, category):
+    """Tum kaynaklar icin ortak haber formati.
+    category None ise kaynak kategori vermiyor demek, yapay zeka basliga gore secer."""
     return {
         "title": (title or "").strip(),
         "url": url,
@@ -96,6 +150,7 @@ def make_article(title, url, source, published_at, description, image_url):
         "published_at": published_at,
         "description": description,
         "image_url": image_url,
+        "category": category,
         "language": "tr",
     }
 
@@ -112,14 +167,18 @@ def fetch_rss(source):
     for entry in feed.entries:
         if not entry.get("title") or not entry.get("link"):
             continue
+        if SKIP_SECTIONS & set(url_sections(entry.link)):
+            continue  # reklam
         articles.append(make_article(
             title=entry.title,
             url=entry.link,
             source=source["name"],
             # Bazi siteler (ornek: DW) tarihi "published" yerine "updated" alaninda gonderiyor
             published_at=struct_to_datetime(entry.get("published_parsed") or entry.get("updated_parsed")),
-            description=clean_html(entry.get("summary")),
+            description=shorten(clean_html(entry.get("summary"))),
             image_url=find_image(entry),
+            # Once linke bakiyoruz, linkte yoksa kaynagin kendi kategorisi (o da yoksa None)
+            category=category_from_url(entry.link) or source.get("category"),
         ))
     return articles
 
@@ -144,13 +203,16 @@ def fetch_newsdata():
     articles = []
     for item in data.get("results", []):
         published = item.get("pubDate")  # ornek: 2026-12-12 10:30:00 (UTC)
+        # NewsData birden fazla kategori verebiliyor (ornek: ["business", "top"]), ilk bilineni aliyoruz
+        categories = [NEWSDATA_CATEGORIES[c] for c in item.get("category") or [] if c in NEWSDATA_CATEGORIES]
         articles.append(make_article(
             title=item.get("title"),
             url=item.get("link"),
             source=item.get("source_name") or "NewsData.io",
             published_at=datetime.strptime(published, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc) if published else None,
-            description=clean_html(item.get("description")),
+            description=shorten(clean_html(item.get("description"))),
             image_url=item.get("image_url"),
+            category=categories[0] if categories else None,
         ))
     return articles
 
@@ -224,11 +286,16 @@ if __name__ == "__main__":
     if not os.getenv("NEWS_API_KEY"):
         print("(NEWS_API_KEY yok, NewsData.io atlandi. .env dosyasina ekleyince o da cekilir.)")
 
+    counts = {}
+    for a in articles:
+        counts[a["category"] or "yok"] = counts.get(a["category"] or "yok", 0) + 1
+    print("Kategoriler:", ", ".join(f"{c} {n}" for c, n in sorted(counts.items(), key=lambda x: -x[1])))
+
     print("\nEn yeni 10 haber:\n")
     for a in articles[:10]:
         # Tarihler UTC saklaniyor, ekrana bilgisayarin saatine (Turkiye) cevirip basiyoruz
         date = a["published_at"].astimezone().strftime("%d.%m %H:%M") if a["published_at"] else "tarih yok"
-        print(f"[{a['source']}] {date} | {a['title']}")
+        print(f"[{a['source']}] {date} | {a['category'] or 'kategori yok'} | {a['title']}")
         print(f"   {a['description'][:120]}")
         print(f"   {a['url']}")
         print(f"   gorsel: {a['image_url'] or '-'}\n")
