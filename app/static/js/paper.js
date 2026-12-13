@@ -1,16 +1,9 @@
 import {api} from './api.js';
-import {content, dateText, link, node, renderSource, status} from './dom.js';
-import {masthead, setEditionLabels} from './masthead.js';
-import {navigate, setRenderer} from './navigation.js';
-import {categories, setCategories, setUser, user} from './session.js';
-import {archiveView} from './views/archive.js';
-import {authView} from './views/auth.js';
+import {dateText, link, node, renderSource, status} from './dom.js';
+import {setEditionLabels} from './masthead.js';
+import {navigate} from './navigation.js';
+import {categories, user} from './session.js';
 import {article, figure, storyTitle} from './views/cards.js';
-import {preferencesView} from './views/preferences.js';
-import {savedView} from './views/saved.js';
-import {storyView} from './views/story.js';
-
-let revision = 0;
 
 const chatToggle = document.querySelector('#chat-toggle');
 const chatDialog = document.querySelector('#edition-chat');
@@ -32,7 +25,7 @@ function closeChat(restoreFocus = true) {
   if (restoreFocus && chatOpener?.isConnected) chatOpener.focus();
 }
 
-function setChatEdition(edition) {
+export function setChatEdition(edition) {
   const reader = user?.email ?? null;
   const previous = chatContext;
   if (!edition || !previous || previous.edition.id !== edition.id ||
@@ -50,6 +43,11 @@ function setChatEdition(edition) {
     chatEdition.textContent = (edition.demo ? 'Demo · ' : '') +
       dateText(edition.date) + ' · Sürüm ' + edition.version;
   }
+}
+
+export function hideChat() {
+  closeChat(false);
+  chatToggle.hidden = true;
 }
 
 async function checkChat(context) {
@@ -142,21 +140,23 @@ async function sendChatQuestion(question) {
   }
 }
 
-chatToggle.onclick = () => chatDialog.open ? closeChat() : openChat(chatToggle);
-chatClose.onclick = () => closeChat();
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && chatDialog.open) {
+export function initChat() {
+  chatToggle.onclick = () => chatDialog.open ? closeChat() : openChat(chatToggle);
+  chatClose.onclick = () => closeChat();
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && chatDialog.open) {
+      event.preventDefault();
+      closeChat();
+    }
+  });
+  chatForm.onsubmit = (event) => {
     event.preventDefault();
-    closeChat();
-  }
-});
-chatForm.onsubmit = (event) => {
-  event.preventDefault();
-  const question = chatQuestion.value.trim();
-  if (question.length < 3 || chatContext?.busy) return;
-  chatQuestion.value = '';
-  sendChatQuestion(question);
-};
+    const question = chatQuestion.value.trim();
+    if (question.length < 3 || chatContext?.busy) return;
+    chatQuestion.value = '';
+    sendChatQuestion(question);
+  };
+}
 
 function aiPanel(aside) {
   const brief = node('section', null, 'brief');
@@ -167,7 +167,7 @@ function aiPanel(aside) {
   aside.prepend(brief);
 }
 
-function newspaper(edition, category) {
+export function newspaper(edition, category) {
   setChatEdition(edition);
   setEditionLabels(dateText(edition.date), (edition.demo ? 'Demo · ' : '') + 'Sayı ' + edition.version +
     (edition.id ? ' · N° ' + edition.id : ''));
@@ -228,69 +228,3 @@ function newspaper(edition, category) {
   }
   return layout;
 }
-
-async function render() {
-  const current = ++revision;
-  const [route, first, second] = location.hash.slice(1).split('/');
-  if (route === 'content') return;
-  if (!['', 'gazete', 'sayi', 'kategori'].includes(route)) setChatEdition(null);
-  else {
-    closeChat(false);
-    chatToggle.hidden = true;
-  }
-  const editionId = route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
-  masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
-  setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
-  content.replaceChildren(status('Yükleniyor…'));
-  let view;
-  try {
-    if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
-    else if (!user && (editionId || ['tercihler', 'arsiv', 'kaydedilenler', 'kayitli-haber'].includes(route))) {
-      view = authView(false);
-    } else if (route === 'tercihler') view = preferencesView(await api('/preferences'));
-    else if (route === 'arsiv') view = archiveView(await api('/editions'));
-    else if (route === 'kaydedilenler') view = savedView(await api('/saved'));
-    else if (route === 'haber' || route === 'demo-haber' || route === 'kayitli-haber') {
-      const path = route === 'haber' ? '/editions/' + first + '/stories/' + second :
-        route === 'demo-haber' ? '/demo/stories/' + first : '/stories/' + first;
-      const story = await api(path);
-      if (current !== revision) return;
-      view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber' ? second : null);
-      if (user) api('/articles/' + story.article_id + '/interactions', {
-        method: 'POST', body: {action: 'read'}
-      }).catch(() => {});
-    } else {
-      const edition = await api(editionId ? '/editions/' + editionId : user ? '/editions/today' : '/demo');
-      if (current !== revision) return;
-      view = newspaper(edition, route === 'kategori' && Object.hasOwn(categories, first) ? first : null);
-    }
-  } catch (error) {
-    if (current !== revision) return;
-    if (error.code === 401 && user) {
-      setUser(null);
-      navigate('#giris');
-      return;
-    }
-    setChatEdition(null);
-    view = status(error.message === 'Failed to fetch' ? 'Bağlantı kurulamadı. Tekrar deneyin.' : error.message, true);
-  }
-  if (current === revision) {
-    content.replaceChildren(view);
-    content.focus();
-  }
-}
-
-document.querySelector('.skip').addEventListener('click', (event) => {
-  event.preventDefault();
-  content.focus();
-});
-setRenderer(render);
-window.addEventListener('hashchange', render);
-Promise.all([api('/categories'), api('/preferences').catch((error) => {
-  if (error.code === 401) return null;
-  throw error;
-})]).then(([labels, profile]) => {
-  setCategories(labels);
-  setUser(profile);
-  render();
-}).catch(() => content.replaceChildren(status('Gazete yüklenemedi. Sayfayı yenileyin.', true)));
