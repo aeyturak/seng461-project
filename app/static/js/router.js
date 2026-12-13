@@ -1,10 +1,10 @@
 // Router: maps the location hash to a page view and renders it into <main>.
 
 import {api} from './api.js';
+import {hideChat, setChatEdition} from './chat.js';
 import {content, status} from './dom.js';
 import {masthead, setEditionLabels} from './masthead.js';
 import {navigate} from './navigation.js';
-import {hideChat, setChatEdition} from './paper.js';
 import {categories, setUser, user} from './session.js';
 import {archiveView} from './views/archive.js';
 import {authView} from './views/auth.js';

@@ -1,9 +1,9 @@
 // Entry point: wires page-wide events, then loads categories and the session before the first render.
 
 import {api} from './api.js';
+import {initChat} from './chat.js';
 import {content, status} from './dom.js';
 import {setRenderer} from './navigation.js';
-import {initChat} from './paper.js';
 import {render} from './router.js';
 import {setCategories, setUser} from './session.js';
 

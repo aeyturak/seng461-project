@@ -1,10 +1,10 @@
 // Front and category pages of an edition: lead story, short news, category sections and the new version button.
 
 import {api} from '../api.js';
+import {aiPanel, setChatEdition} from '../chat.js';
 import {dateText, node, status} from '../dom.js';
 import {setEditionLabels} from '../masthead.js';
 import {navigate} from '../navigation.js';
-import {aiPanel, setChatEdition} from '../paper.js';
 import {categories, user} from '../session.js';
 import {article, figure, storyTitle} from './cards.js';
 

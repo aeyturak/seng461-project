@@ -1,3 +1,5 @@
+// Edition chat dialog and the front page's AI brief that opens it; answers come from /ai/ask.
+
 import {api} from './api.js';
 import {dateText, link, node, renderSource, status} from './dom.js';
 import {user} from './session.js';
