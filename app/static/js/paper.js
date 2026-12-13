@@ -1,69 +1,14 @@
-'use strict';
+import {api} from './api.js';
+import {content, dateText, documentView, inputField, link, node, renderSource, status, timestampFormat} from './dom.js';
+import {navigate, setRenderer} from './navigation.js';
+import {categories, setCategories, setUser, user} from './session.js';
 
-const content = document.querySelector('#content');
 const dateLabel = document.querySelector('#paper-date');
 const editionLabel = document.querySelector('#edition-label');
 const account = document.querySelector('#account');
 const menu = document.querySelector('#categories');
-const dateFormat = new Intl.DateTimeFormat('tr-TR', {dateStyle: 'full', timeZone: 'Europe/Istanbul'});
-const timestampFormat = new Intl.DateTimeFormat('tr-TR', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul'
-});
 const photoPage = 'https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg';
-let user = null;
-let categories = {};
 let revision = 0;
-
-function node(tag, text, className) {
-  const element = document.createElement(tag);
-  if (text != null) element.textContent = text;
-  if (className) element.className = className;
-  return element;
-}
-
-function link(label, href, external = false) {
-  const anchor = node('a', label);
-  anchor.href = href;
-  if (external) {
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-  }
-  return anchor;
-}
-
-function dateText(value) {
-  return dateFormat.format(new Date(value + 'T12:00:00+03:00'));
-}
-
-function status(text, alert = false) {
-  const element = node('p', text, 'status');
-  element.setAttribute('role', alert ? 'alert' : 'status');
-  return element;
-}
-
-async function api(path, options = {}) {
-  const {method = 'GET', body} = options;
-  const response = await fetch('/api/v1' + path, {
-    method,
-    ...(body === undefined ? {} : {
-      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
-    })
-  });
-  if (response.status === 204) return;
-  if (!response.ok) {
-    const problem = await response.json().catch(() => ({}));
-    const error = new Error(typeof problem.detail === 'string' ? problem.detail :
-      response.status === 422 ? 'Girilen bilgileri kontrol edin.' : 'İşlem tamamlanamadı.');
-    error.code = response.status;
-    throw error;
-  }
-  return response.json();
-}
-
-function navigate(hash) {
-  if (location.hash === hash) render();
-  else location.hash = hash;
-}
 
 function masthead(route, category, editionId) {
   account.replaceChildren();
@@ -80,7 +25,7 @@ function masthead(route, category, editionId) {
     logout.onclick = async () => {
       try {
         await api('/auth/logout', {method: 'POST'});
-        user = null;
+        setUser(null);
         navigate('#gazete');
       } catch (error) {
         content.prepend(status(error.message, true));
@@ -141,16 +86,6 @@ function article(story, edition, className) {
   item.append(node('p', categories[story.category], 'kicker'), storyTitle(story, edition, 'h3'),
     node('p', story.summary));
   return item;
-}
-
-function renderSource(source, label = source.publisher) {
-  try {
-    const url = new URL(source.url, location.origin);
-    if (['http:', 'https:'].includes(url.protocol)) return link(label, url.href, true);
-  } catch {
-    // Keep the source title readable if its URL is malformed.
-  }
-  return node('span', label);
 }
 
 const chatToggle = document.querySelector('#chat-toggle');
@@ -371,20 +306,6 @@ function newspaper(edition, category) {
   return layout;
 }
 
-function documentView(title) {
-  const view = node('section', null, 'document');
-  view.append(node('h1', title));
-  return view;
-}
-
-function inputField(label, options) {
-  const field = node('label', label);
-  const input = node('input');
-  Object.assign(input, options);
-  field.append(input);
-  return [field, input];
-}
-
 function authView(register) {
   const view = documentView(register ? 'Kayıt Ol' : 'Giriş Yap');
   const form = node('form', null, 'stack');
@@ -406,9 +327,9 @@ function authView(register) {
     button.disabled = true;
     feedback.textContent = 'İşleniyor…';
     try {
-      user = await api('/auth/' + (register ? 'register' : 'login'), {
+      setUser(await api('/auth/' + (register ? 'register' : 'login'), {
         method: 'POST', body: {email: email.value, password: password.value}
-      });
+      }));
       navigate('#tercihler');
     } catch (error) {
       feedback.textContent = error.message;
@@ -444,10 +365,10 @@ function preferencesView(profile) {
     event.preventDefault();
     button.disabled = true;
     try {
-      user = await api('/preferences', {method: 'PUT', body: {
+      setUser(await api('/preferences', {method: 'PUT', body: {
         interests: Array.from(choices.querySelectorAll(':checked'), (option) => option.value),
         keywords: words.value.split(',').map((word) => word.trim()).filter(Boolean)
-      }});
+      }}));
       navigate('#gazete');
     } catch (error) {
       feedback.textContent = error.message;
@@ -558,7 +479,7 @@ async function render() {
   } catch (error) {
     if (current !== revision) return;
     if (error.code === 401 && user) {
-      user = null;
+      setUser(null);
       navigate('#giris');
       return;
     }
@@ -575,12 +496,13 @@ document.querySelector('.skip').addEventListener('click', (event) => {
   event.preventDefault();
   content.focus();
 });
+setRenderer(render);
 window.addEventListener('hashchange', render);
 Promise.all([api('/categories'), api('/preferences').catch((error) => {
   if (error.code === 401) return null;
   throw error;
 })]).then(([labels, profile]) => {
-  categories = labels;
-  user = profile;
+  setCategories(labels);
+  setUser(profile);
   render();
 }).catch(() => content.replaceChildren(status('Gazete yüklenemedi. Sayfayı yenileyin.', true)));
