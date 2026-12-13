@@ -1,0 +1,90 @@
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
+from app.models import Article, Edition, EditionStory, Interaction, User
+
+
+def story_snapshot(event, articles, preferred=None):
+    lead = preferred or max(articles, key=lambda article: (article.importance, -article.id))
+    return {
+        "id": event.id, "article_id": lead.id, "title": event.title,
+        "category": event.category, "summary": lead.summary, "demo": event.demo,
+        "image_url": event.image_url, "image_credit": event.image_credit,
+        "sources": [
+            {"article_id": article.id, "publisher": article.source.name,
+             "title": article.title, "url": article.url, "summary": article.summary,
+             "published_at": article.published_at.isoformat() if article.published_at else None}
+            for article in articles
+        ],
+    }
+
+
+def latest_edition(db, user_id, day):
+    return db.scalar(select(Edition).where(Edition.user_id == user_id, Edition.local_date == day)
+                     .order_by(Edition.version.desc()).limit(1))
+
+
+def lock_user(db, user_id):
+    return db.scalar(select(User).where(User.id == user_id).with_for_update()
+                     .execution_options(populate_existing=True))
+
+
+def make_edition(db, user, day, force=False):
+    user = lock_user(db, user.id)
+    latest = latest_edition(db, user.id, day)
+    if latest and not force:
+        return latest
+    zone = ZoneInfo("Europe/Istanbul")
+    start = datetime.combine(day, time.min, zone).astimezone(timezone.utc)
+    end = datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(timezone.utc)
+    articles = db.scalars(
+        select(Article).where(Article.published_at >= start, Article.published_at < end)
+        .options(selectinload(Article.source), selectinload(Article.event)).order_by(Article.id)
+    ).all()
+    groups = {}
+    for article in articles:
+        groups.setdefault(article.event_id, []).append(article)
+    hidden_events = set(db.scalars(
+        select(Article.event_id).join(Interaction).where(
+            Interaction.user_id == user.id, Interaction.action == "hide"
+        )
+    ))
+    interests = {category.slug for category in user.interests}
+
+    def rank(group):
+        event = group[0].event
+        content = " ".join([event.title, *(article.summary for article in group)]).casefold()
+        keyword_matches = sum(word.casefold() in content for word in user.keywords)
+        newest = max((article.published_at if article.published_at.tzinfo else
+                      article.published_at.replace(tzinfo=timezone.utc)).timestamp() for article in group)
+        return (event.category in interests, keyword_matches,
+                max(article.importance for article in group), newest, -event.id)
+
+    visible = [group for event_id, group in groups.items() if event_id not in hidden_events]
+    live = [group for group in visible if not group[0].event.demo]
+    ranked = sorted(live or visible, key=rank, reverse=True)[:24]
+    event_ids = [group[0].event_id for group in ranked]
+    earlier_articles = db.scalars(select(Article).where(
+        Article.event_id.in_(event_ids), Article.published_at < start,
+        Article.published_at >= start - timedelta(hours=36),
+    ).options(selectinload(Article.source)).order_by(Article.id))
+    for article in earlier_articles:
+        groups[article.event_id].append(article)
+    stories = [story_snapshot(group[0].event, group) for group in ranked]
+    edition = Edition(user_id=user.id, local_date=day, version=latest.version + 1 if latest else 1,
+                      headline=stories[0]["title"] if stories else None)
+    edition.stories = [EditionStory(position=index, event_id=story["id"], snapshot=story)
+                       for index, story in enumerate(stories, 1)]
+    db.add(edition)
+    db.flush()
+    return edition
+
+
+def edition_data(edition):
+    stories = [entry.snapshot for entry in edition.stories]
+    return {"id": edition.id, "date": edition.local_date, "version": edition.version,
+            "headline": edition.headline, "demo": any(story["demo"] for story in stories),
+            "stories": stories}
