@@ -35,7 +35,9 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Ekip testinde (13.12.2026, gercek key, 50 haber) en iyi sonucu qwen verdi.
 # Model kaldirilirsa siradaki yedek model denenir.
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
-FALLBACK_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
+# Yedeklere sadece model kaldirilmissa gecilir; token siniri yedege gecirmez.
+# openai/gpt-oss-120b ilk testte kategori ve ozetlerde uydurma yaptigi icin listede yok.
+FALLBACK_MODELS = ["llama-3.3-70b-versatile"]
 TIMEOUT = 30
 BATCH_SIZE = 5  # tek LLM cagrisinda islenen haber sayisi
 MAX_LLM_ARTICLES = 60  # bir calistirmada LLM'e gidecek en fazla haber (kalanlar sonraki calistirmaya)
@@ -141,17 +143,18 @@ class _OutputTokenLimiter:
     def __init__(self):
         self.calls = []  # (zaman, token)
 
-    def wait_for(self, tokens):
+    def has_room(self, tokens):
+        """Simdi bu kadar token icin yer var mi? (beklemeden)"""
         if OUTPUT_TOKENS_PER_MINUTE <= 0:
-            return
+            return True
         tokens = min(tokens, OUTPUT_TOKENS_PER_MINUTE)
-        while True:
-            now = time.monotonic()
-            self.calls = [(t, n) for t, n in self.calls if now - t < 60]
-            used = sum(n for _, n in self.calls)
-            if used + tokens <= OUTPUT_TOKENS_PER_MINUTE or not self.calls:
-                return
-            time.sleep(60 - (now - self.calls[0][0]) + 0.5)
+        now = time.monotonic()
+        self.calls = [(t, n) for t, n in self.calls if now - t < 60]
+        return not self.calls or sum(n for _, n in self.calls) + tokens <= OUTPUT_TOKENS_PER_MINUTE
+
+    def wait_for(self, tokens):
+        while not self.has_room(tokens):
+            time.sleep(60 - (time.monotonic() - self.calls[0][0]) + 0.5)
 
     def record(self, tokens):
         self.calls.append((time.monotonic(), tokens))
@@ -165,9 +168,11 @@ def _models():
     return [chosen] + [m for m in [DEFAULT_MODEL] + FALLBACK_MODELS if m != chosen]
 
 
-def _chat(messages, json_mode=False, max_tokens=800, temperature=0.2, retries=3):
+def _chat(messages, json_mode=False, max_tokens=800, temperature=0.2, retries=3, wait=True):
     """Groq'a istek atar, bos olmayan cevap metnini dondurur.
-    429/5xx durumunda bekleyip tekrar dener, model kaldirilmissa yedek modele gecer."""
+    429/5xx durumunda bekleyip tekrar dener; sadece model kaldirilmissa yedek modele gecer.
+    wait=False (kullaniciya donuk cagrilar: ask, daily_briefing): token siniri doluysa ya da
+    429 gelirse beklemeden AIError verir, cagiran hemen yedek cevaba gecer."""
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
         raise AIError("GROQ_API_KEY tanimli degil")
@@ -179,13 +184,18 @@ def _chat(messages, json_mode=False, max_tokens=800, temperature=0.2, retries=3)
         if json_mode:
             body["response_format"] = {"type": "json_object"}
 
+        model_missing = False
         for attempt in range(retries):
-            _limiter.wait_for(max_tokens)
+            if wait:
+                _limiter.wait_for(max_tokens)
+            elif not _limiter.has_room(max_tokens):
+                raise AIError("Groq token siniri dolu, beklenmedi")
             try:
                 response = requests.post(GROQ_URL, json=body, headers=headers, timeout=TIMEOUT)
             except requests.RequestException as error:
                 last_error = f"Groq baglanti hatasi: {type(error).__name__}"
-                time.sleep(2 ** attempt)
+                if wait and attempt + 1 < retries:
+                    time.sleep(2 ** attempt)
                 continue
 
             if response.status_code == 200:
@@ -206,13 +216,20 @@ def _chat(messages, json_mode=False, max_tokens=800, temperature=0.2, retries=3)
             last_error = f"Groq hata {response.status_code} ({model}): {error_body.get('message', '')}"
 
             if response.status_code == 429 or response.status_code >= 500:
-                wait = float(response.headers.get("retry-after", 2 ** attempt * 5))
-                time.sleep(min(wait, 60))
+                if not wait:
+                    raise AIError(last_error)
+                if attempt + 1 < retries:
+                    delay = float(response.headers.get("retry-after", 2 ** attempt * 5))
+                    time.sleep(min(delay, 60))
                 continue
             if response.status_code in (400, 404) and (
                     "model" in str(error_body.get("code", "")) or "decommissioned" in str(error_body.get("message", ""))
                     or "does not exist" in str(error_body.get("message", ""))):
+                model_missing = True
                 break  # bu model yok, siradaki modeli dene
+            raise AIError(last_error)
+        if not model_missing:
+            # Sinir/baglanti hatasi: baska modele gecmiyoruz (yedek model uydurabiliyor).
             raise AIError(last_error)
     raise AIError(last_error)
 
@@ -257,10 +274,22 @@ def has_category(article):
     return article.get("category") in CATEGORIES
 
 
+# category_source: "source" (RSS/API'den geldi), "llm" (LLM verdi), "keyword" (kelimeyle tahmin).
+# Alan yoksa kategori kaynaktan gelmis sayilir. Veritabaninda da bu alan saklanmali.
+def has_source_category(article):
+    return has_category(article) and article.get("category_source", "source") == "source"
+
+
+def has_trusted_category(article):
+    """Kaynaktan ya da LLM'den gelen kategori korunur; kelimeyle tahmin edilen her seferinde yeniden belirlenir."""
+    return has_category(article) and article.get("category_source", "source") in ("source", "llm")
+
+
 def _fallback_enrich(article):
     article["summary"] = first_sentence(article.get("description") or article.get("title"))
-    if not has_category(article):  # kaynaktan gelen kategori varsa ona dokunmuyoruz
+    if not has_trusted_category(article):
         article["category"] = categorize_by_keywords(article)
+        article["category_source"] = "keyword"
     article["importance"] = 3
     article["ai_generated"] = False
     return article
@@ -284,7 +313,8 @@ def _enrich_batch(batch):
     lines = []
     for i, article in enumerate(batch):
         description = (article.get("description") or "")[:600]
-        known = f"\nKaynak kategorisi: {article['category']}" if has_category(article) else ""
+        # Kelimeyle tahmin edilen kategori LLM'e gitmez: LLM onu duzeltebilsin.
+        known = f"\nKaynak kategorisi: {article['category']}" if has_source_category(article) else ""
         lines.append(f"[{i}] Kaynak: {article.get('source')}{known}\nBaşlık: {article.get('title')}\nAçıklama: {description}")
 
     content = _chat(
@@ -308,8 +338,11 @@ def _enrich_batch(batch):
         except (TypeError, ValueError):
             importance = 3
         article["summary"] = str(item["summary"]).strip()
-        if not has_category(article):  # kaynaktan gelen kategori varsa ona dokunmuyoruz
-            article["category"] = category if category in CATEGORIES else categorize_by_keywords(article)
+        if not has_source_category(article):  # kaynaktan gelen kategori varsa ona dokunmuyoruz
+            if category in CATEGORIES:
+                article["category"], article["category_source"] = category, "llm"
+            else:
+                article["category"], article["category_source"] = categorize_by_keywords(article), "keyword"
         article["importance"] = max(1, min(5, importance))
         article["ai_generated"] = True
 
@@ -325,7 +358,8 @@ def enrich_articles(articles, batch_size=BATCH_SIZE, use_llm=True, max_llm_artic
     - Sadece yeni haberler (ai_generated olmayanlar) LLM'e gider.
     - Bir calistirmada en fazla max_llm_articles haber LLM'e gider, kalanlar simdilik
       kurala dayali ozet alir (ai_generated=False kalir, sonraki calistirmada islenir).
-    - Kaynaktan gelen kategori korunur, LLM sadece kategorisi bos olanlara kategori verir.
+    - Kaynaktan gelen kategori korunur. Bos ya da kelimeyle tahmin edilmis (category_source="keyword")
+      kategoriyi LLM yeniden belirler.
     - LLM hata verirse o grup kurala dayali yedege gecer, uygulama durmaz."""
     pending = [a for a in articles if needs_enrich(a)]
     llm_queue = pending[:max_llm_articles] if use_llm and has_api_key() else []
@@ -463,13 +497,13 @@ def daily_briefing(articles, max_articles=12):
 
     if has_api_key():
         lines = [
-            f"[{i + 1}] ({a.get('source')}) {a.get('title')} — {a.get('summary') or a.get('description', '')[:300]}"
+            f"[{i + 1}] ({a.get('source')}) {a.get('title')} — {a.get('summary') or (a.get('description') or '')[:300]}"
             for i, a in enumerate(selected)
         ]
         try:
             text = _chat(
                 [{"role": "system", "content": BRIEFING_PROMPT}, {"role": "user", "content": "\n".join(lines)}],
-                max_tokens=600, temperature=0.3,
+                max_tokens=600, temperature=0.3, retries=1, wait=False,
             )
             return {"text": text.strip(), "sources": sources, "ai_generated": True}
         except AIError as error:
@@ -543,7 +577,7 @@ def ask(question, articles, limit=8):
             answer = _chat(
                 [{"role": "system", "content": ASK_PROMPT},
                  {"role": "user", "content": f"Haberler:\n{context}\n\nSoru: {question}"}],
-                max_tokens=500,
+                max_tokens=500, retries=1, wait=False,
             )
             return {"answer": answer.strip(), "sources": sources, "ai_generated": True}
         except AIError as error:
