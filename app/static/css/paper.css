@@ -1,22 +1,20 @@
 /* Design tokens. Every colour, spacing step, type size, line height and radius below comes from here. */
 :root {
-  color-scheme: light;
-
-  /* Colour */
-  --color-paper: #f7f4ed;
-  --color-ink: #201d1a;
-  --color-ink-soft: #4b433c;
-  --color-muted: #625a51;
-  --color-rule: #c9bfb2;
-  --color-rule-strong: var(--color-ink);
-  --color-accent: #7d2637;
-  --color-accent-fill: var(--color-accent);
-  --color-accent-fill-hover: #5f1828;
-  --color-on-accent: #fff;
-  --color-field: #fffdf8;
-  --color-field-border: #8e8277;
-  --color-shade: #eee6d9;
-  --color-shade-deep: #eae2d5;
+  /* Colour: light-dark(light theme, dark theme). color-scheme picks the side, see "Theme" below. */
+  --color-paper: light-dark(#f7f4ed, #1d1b18);
+  --color-ink: light-dark(#201d1a, #ebe5da);
+  --color-ink-soft: light-dark(#4b433c, #d3cbbf);
+  --color-muted: light-dark(#625a51, #ada396);
+  --color-rule: light-dark(#c9bfb2, #463f38);
+  --color-rule-strong: light-dark(#201d1a, #8b8276);
+  --color-accent: light-dark(#7d2637, #e3909d);
+  --color-accent-fill: light-dark(#7d2637, #8f2d41);
+  --color-accent-fill-hover: light-dark(#5f1828, #a63c52);
+  --color-on-accent: light-dark(#fff, #fbf4ec);
+  --color-field: light-dark(#fffdf8, #26231f);
+  --color-field-border: light-dark(#8e8277, #8b8276);
+  --color-shade: light-dark(#eee6d9, #2c2824);
+  --color-shade-deep: light-dark(#eae2d5, #2a2622);
   --color-focus: var(--color-accent);
 
   /* Type */
@@ -66,6 +64,16 @@
   --focus-offset: var(--space-1);
 }
 
+/* Theme. With no data-theme the page follows the system; the inline script in index.html and theme.js
+   set data-theme when the reader picks Light or Dark. light-dark() only takes colours, so the photo
+   dimming needs the two selectors spelled out. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; --image-filter: brightness(.85); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --image-filter: brightness(.85); }
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--color-paper); color: var(--color-ink); font: var(--text-base)/var(--leading-body) var(--font-serif); }
 a { color: inherit; text-underline-offset: .2em; }
@@ -95,7 +103,7 @@ h1, h2, h3, p, a { overflow-wrap: anywhere; }
 .lead h1 { font-size: var(--text-headline); line-height: var(--leading-none); letter-spacing: -.055em; margin: var(--space-3) 0 var(--space-4); max-width: 19ch; }
 .dek { font-size: var(--text-dek); color: var(--color-ink-soft); line-height: var(--leading-snug); max-width: 65ch; }
 figure { margin-top: var(--space-6); }
-figure img { display: block; width: 100%; height: auto; aspect-ratio: 2.25; object-fit: cover; background: var(--color-shade-deep); }
+figure img { display: block; width: 100%; height: auto; aspect-ratio: 2.25; object-fit: cover; background: var(--color-shade-deep); filter: var(--image-filter, none); }
 figcaption { margin-top: var(--space-2); color: var(--color-muted); font-size: var(--text-xs); }
 .side { border-left: 1px solid var(--color-rule); padding-left: clamp(var(--space-4), 2.6vw, var(--space-8)); min-width: 0; }
 .brief { border-top: 3px solid var(--color-accent); border-bottom: 1px solid var(--color-rule); padding: var(--space-3) 0 var(--space-5); }
@@ -120,6 +128,7 @@ label { display: block; font-size: var(--text-md); font-weight: 650; }
 input:not([type=checkbox]) { width: 100%; font: var(--text-base) var(--font-sans); background: var(--color-field); color: var(--color-ink); border: 1px solid var(--color-field-border); padding: var(--space-2); }
 fieldset { border: 1px solid var(--color-rule); margin: 0; padding: var(--space-3); }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+input::placeholder { color: var(--color-muted); opacity: 1; }
 input[type=checkbox] { accent-color: var(--color-accent); }
 button { cursor: pointer; background: var(--color-accent-fill); color: var(--color-on-accent); border: 1px solid var(--color-accent-fill); font-size: var(--text-sm); font-weight: 700; padding: var(--space-3); }
 button:hover { background: var(--color-accent-fill-hover); }
