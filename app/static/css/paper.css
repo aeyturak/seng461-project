@@ -88,8 +88,16 @@ h1, h2, h3, p, a { overflow-wrap: anywhere; }
   font-family: var(--font-sans);
 }
 .utility { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-rule); font-size: var(--text-xs); }
-.utility nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-4); }
+.utility nav, .utility-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-4); }
 .utility a, .utility button { font-weight: 650; }
+.theme-switch { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-muted); }
+.theme-options { display: flex; border: 1px solid var(--color-rule-strong); color: var(--color-ink); }
+.theme-options label { position: relative; font-size: var(--text-xs); padding: 0 var(--space-2); cursor: pointer; }
+.theme-options label + label { border-left: 1px solid var(--color-rule-strong); }
+.theme-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.theme-options label:has(:checked) { background: var(--color-ink); color: var(--color-paper); }
+.theme-options label:has(:focus-visible) { outline: var(--focus-ring); outline-offset: 2px; z-index: 1; }
+.theme-options label:not(:has(:checked)):hover { color: var(--color-accent); }
 .brand { display: block; text-align: center; font: 800 var(--text-brand)/var(--leading-display) var(--font-serif); letter-spacing: -.086em; text-decoration: none; margin: var(--space-6) 0 var(--space-3); }
 .brand span { color: var(--color-accent); letter-spacing: -.105em; }
 .imprint { text-align: center; text-transform: uppercase; font-size: var(--text-2xs); font-weight: 750; letter-spacing: .22em; padding-bottom: var(--space-4); }
@@ -125,7 +133,7 @@ figcaption { margin-top: var(--space-2); color: var(--color-muted); font-size: v
 .document p + p { margin-top: var(--space-3); }
 .stack { display: grid; gap: var(--space-3); max-width: var(--form-width); margin-top: var(--space-5); }
 label { display: block; font-size: var(--text-md); font-weight: 650; }
-input:not([type=checkbox]) { width: 100%; font: var(--text-base) var(--font-sans); background: var(--color-field); color: var(--color-ink); border: 1px solid var(--color-field-border); padding: var(--space-2); }
+input:not([type=checkbox], [type=radio]) { width: 100%; font: var(--text-base) var(--font-sans); background: var(--color-field); color: var(--color-ink); border: 1px solid var(--color-field-border); padding: var(--space-2); }
 fieldset { border: 1px solid var(--color-rule); margin: 0; padding: var(--space-3); }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 input::placeholder { color: var(--color-muted); opacity: 1; }

@@ -6,7 +6,9 @@ import {content, status} from './dom.js';
 import {setRenderer} from './navigation.js';
 import {render} from './router.js';
 import {setCategories, setUser} from './session.js';
+import {initTheme} from './theme.js';
 
+initTheme();
 initChat();
 document.querySelector('.skip').addEventListener('click', (event) => {
   event.preventDefault();
