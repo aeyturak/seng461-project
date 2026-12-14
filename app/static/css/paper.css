@@ -102,7 +102,6 @@ figcaption { margin-top: var(--space-2); color: var(--color-muted); font-size: v
 .brief h2, .shorts h2 { font-size: var(--text-2xl); line-height: var(--leading-tight); margin-bottom: var(--space-3); }
 .brief p, .shorts p, .story-grid p { color: var(--color-muted); font-size: var(--text-md); line-height: var(--leading-snug); }
 .brief button { margin-top: var(--space-3); }
-.brief input { margin-top: var(--space-3); }
 .shorts { padding-top: var(--space-5); }
 .short-item { padding: var(--space-3) 0; border-top: 1px solid var(--color-rule); }
 .short-item h3, .story-grid h3 { line-height: var(--leading-tight); margin: var(--space-1) 0 var(--space-2); }
@@ -124,7 +123,8 @@ fieldset { border: 1px solid var(--color-rule); margin: 0; padding: var(--space-
 input[type=checkbox] { accent-color: var(--color-accent); }
 button { cursor: pointer; background: var(--color-accent-fill); color: var(--color-on-accent); border: 1px solid var(--color-accent-fill); font-size: var(--text-sm); font-weight: 700; padding: var(--space-3); }
 button:hover { background: var(--color-accent-fill-hover); }
-button:disabled { opacity: .65; cursor: wait; }
+button:disabled { opacity: .65; cursor: default; }
+button[aria-busy=true] { cursor: progress; }
 .link-button { color: var(--color-ink); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; }
 .link-button:hover { color: var(--color-accent); background: transparent; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
