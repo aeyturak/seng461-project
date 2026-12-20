@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ed" data-light="#f7f4ed" data-dark="#1d1b18">
+  <title>MyDaily AI — Kişisel gazeteniz</title>
+  <script>
+    // Apply a saved Light/Dark choice before the stylesheet loads, so the first paint is already in that theme.
+    // theme.js handles later changes and the switcher.
+    try {
+      const theme = localStorage.getItem('theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      meta.content = dark ? meta.dataset.dark : meta.dataset.light;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/static/css/paper.css">
+  <script type="module" src="/static/js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">İçeriğe geç</a>
+  <header class="masthead page">
+    <div class="utility">
+      <span id="paper-date">Günlük gazete</span>
+      <div class="utility-end">
+        <nav id="account" aria-label="Hesap ve gazete"></nav>
+        <div id="theme-picker" class="theme-switch" role="radiogroup" aria-labelledby="theme-label">
+          <span id="theme-label">Tema</span>
+          <span class="theme-options">
+            <label><input type="radio" name="theme" value="system">Sistem</label>
+            <label><input type="radio" name="theme" value="light">Açık</label>
+            <label><input type="radio" name="theme" value="dark">Koyu</label>
+          </span>
+        </div>
+      </div>
+    </div>
+    <a class="brand" href="#gazete" aria-label="MyDaily AI, ön sayfa">MyDaily <span>AI</span></a>
+    <div class="imprint"><span id="edition-label">Kişisel gazeteniz</span></div>
+    <nav id="categories" class="categories" aria-label="Haber kategorileri"></nav>
+  </header>
+  <main id="content" class="page" tabindex="-1"><p role="status">Gazete yükleniyor…</p></main>
+  <footer class="page footer"><a href="#gazete">MyDaily AI</a><span>SENG 461 · Ders projesi</span></footer>
+  <button id="chat-toggle" type="button" aria-label="Gündem sohbetini aç"
+          aria-controls="edition-chat" aria-expanded="false" hidden>
+    <span class="chat-icon" aria-hidden="true">•••</span>
+  </button>
+  <dialog id="edition-chat" aria-labelledby="chat-title">
+    <header class="chat-header">
+      <div><h2 id="chat-title">Gündem Sohbeti</h2><p id="chat-edition"></p></div>
+      <button id="chat-close" type="button" aria-label="Sohbeti kapat">×</button>
+    </header>
+    <div class="chat-body">
+      <p id="chat-status" role="status"></p>
+      <div id="chat-log" role="log" aria-label="Sohbet mesajları"></div>
+    </div>
+    <form id="chat-form" hidden>
+      <label for="chat-question">Bu sayı hakkında sor</label>
+      <div class="chat-input">
+        <input id="chat-question" type="text" minlength="3" maxlength="500" required
+               placeholder="Bugünün gündeminde ne var?" autocomplete="off">
+        <button type="submit">Gönder</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

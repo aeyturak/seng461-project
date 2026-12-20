@@ -1,52 +1,141 @@
 # MyDaily AI
 
-An AI-Powered News Aggregation and Summarization Platform.
+SENG 461 dönem projesi. MyDaily AI, farklı yayıncıların aynı olay hakkındaki makalelerini bir araya getirir, bunları okurun ilgi alanlarına göre günlük bir gazete sayısına dönüştürür ve açık sayı üzerinden Türkçe, kaynaklı gündem özeti üretir.
 
-SENG 461 - Web Programming with Python and Git, term project.
+## Kurulum
 
-## Tech stack
+Python 3.11+ ve çalışan bir PostgreSQL sunucusu gerekir. Aşağıdaki örnekte yerel PostgreSQL rolünüzün veritabanı oluşturma yetkisi olduğu varsayılır.
 
-- Backend: Flask (Python)
-- Frontend: HTML, CSS, JavaScript, Bootstrap
-- Database: SQLite + Flask-SQLAlchemy
-
-## Project structure
-
-```
-app/
-  routes/      Flask routes (pages and REST API)
-  services/    news fetching, AI, e-mail
-  templates/   Jinja2 templates
-  static/      css, js
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+createdb mydaily
+cp .env.example .env
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
 ```
 
-## Team
+Gazeteyi `http://127.0.0.1:8000/`, Swagger'ı `http://127.0.0.1:8000/docs` adresinden açın. HTML, CSS ve JavaScript FastAPI üzerinden servis edilir. Frontend derleme adımı yoktur.
 
-| Member | Responsibility |
-|---|---|
-| Person 1 | Project lead, backend and database |
-| Person 2 | News APIs, RSS and data processing |
-| Person 3 | AI and personalization |
-| Person 4 | Frontend, UI/UX |
+| Değişken | Kullanım |
+| --- | --- |
+| `DATABASE_URL` | SQLAlchemy bağlantısı, örneğin `postgresql+psycopg://dev:parola@localhost:5432/mydaily`. Varsayılan `postgresql+psycopg://localhost/mydaily`. |
+| `COOKIE_SECURE` | Yerelde HTTP için `false`, HTTPS dağıtımında `true`. |
+| `NEWS_API_KEY` | İsteğe bağlı NewsData.io anahtarı. RSS anahtarsız çalışır. |
+| `GROQ_API_KEY` | Groq ile Türkçe AI soru-cevap için gerekli. Boşsa arayüz yapılandırma durumunu gösterir. |
+| `GROQ_MODEL` | JSON modu destekleyen Groq modeli. Varsayılan `qwen/qwen3.8-27b`. |
+| `GROQ_OUTPUT_TPM` | Dakikadaki çıktı token sınırı. Varsayılan `1000`, `0` sınırı kapatır. |
+| `NEWS_IMPORT_MINUTES` | Canlı haberlerin kaç dakikada bir çekileceği. `0` (varsayılan) kapatır. |
+| `NEWS_IMAGES` | Canlı haber görselleri. `false` yazılırsa kaydedilmez. |
+| `APP_URL` | Şifre sıfırlama bağlantısının başındaki site adresi. Varsayılan `http://127.0.0.1:8000`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Şifre sıfırlama e-postası. `SMTP_HOST` boşsa bağlantı e-posta yerine sunucu konsoluna yazılır; bu yalnızca yerel kullanım içindir. |
 
-## Git workflow (GitHub Flow)
+Projeyi güncelledikten sonra `alembic upgrade head` komutunu yeniden çalıştırın. Kategori kayıtları Alembic migration'ında eklenir. Demo seed bugünü ve önceki iki günü `Europe/Istanbul` saat diliminde hazırlar. Aynı gün tekrar çalıştırılabilir. Demo kaynakları kurmaca yayıncıların uygulama içi kaynak sayfalarıdır. Manşet görseli flowcomm'un İstanbul Boğazı fotoğrafıdır ve gazetede kadrajlanarak kullanılır. [Fotoğraf ve kredi](https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
 
-- `main` is protected and always working. Nobody commits to it directly.
-- Every change happens on a short-lived branch created from `main` (`feature/...`, `fix/...`), ideally 1-3 days.
-- Changes go back to `main` through a Pull Request with at least 1 approval. Delete the branch after merging.
-- Small, focused commits with meaningful messages. Link issues in PRs (`Closes #12`).
-- Never commit secrets. Copy `.env.example` to `.env` and put your keys there.
-- Releases use semantic versioning tags (`v0.1.0`) and GitHub Releases.
+## Ders demosu
 
-Daily workflow:
+| Demo hesabı | İlgi alanları |
+| --- | --- |
+| `teknoloji@example.test` | Teknoloji, bilim |
+| `ekonomi@example.test` | Ekonomi, dünya |
 
+İki hesabın yerel demo şifresi `DemoGazete2026!`.
+
+1. Gerçek model demosu için [Groq Console](https://console.groq.com/keys) üzerinden bir anahtar oluşturun. `.env` dosyasına `GROQ_API_KEY` değerini yazın, gerekirse `GROQ_MODEL` seçin ve Uvicorn'u yeniden başlatın. Groq, açık sayıdaki yayıncı adlarını, başlıkları, kaynak bağlantılarını ve makale açıklamalarını alır. [Groq API belgeleri](https://console.groq.com/docs/api-reference).
+2. Teknoloji hesabıyla giriş yapın. **İlgi Alanlarım** ekranında bir kategori veya anahtar kelime değiştirip **Kaydet ve gazeteyi aç** düğmesine basın.
+3. Manşeti açın ve iki yayıncı bağlantısını ziyaret edin. Bir haberi kaydedip **Kaydedilenler** ekranında görün.
+4. Gazeteye dönün. **Günün Özeti** ön sayfanın üstünde kendiliğinden hazırlanır. **Bu sayıya soru sor** ile kendi sorunuzu da sorabilirsiniz. Anahtar yoksa bu alanda servisin yapılandırılmadığı yazar. Bir özet maddesinin haber bağlantısını açıp aynı sayıda bulunduğunu ve yayıncı bağlantılarının haber detayındaki kaynaklarla eşleştiğini kontrol edin.
+5. **Arşiv** ekranında geçmiş tarihli bir sayı seçin. AI panelinde bu sayıya ilişkin bir soru sorun. Sonra bugünkü gazetede bir haberi gizleyip yeni sürüm oluşturun ve arşivde önceki sürümün aynı manşet ve haber sırasına sahip olduğunu kontrol edin.
+6. Ayrı bir tarayıcı oturumunda ekonomi hesabıyla giriş yapın. Gazetenin manşetini, tercihleri ve kaydedilenleri karşılaştırın. Diğer hesaba ait sayı kimliğiyle `GET /api/v1/editions/{id}` çağrısının 404 verdiğini kontrol edin.
+
+Demo hesabı olmadan da ana sayfa üzerinden **Demo** gazetesi okunabilir. Uygulamanın kişisel gazete, arşiv ve kaynak doğrulama akışları `/api/v1` altında bulunur. Swagger'ın **Try it out** özelliği, aynı tarayıcıda girişle oluşan oturum çerezini kullanır.
+
+## Canlı haber toplama
+
+```sh
+python -m app.services.import_news
 ```
-git checkout main
-git pull origin main
-git checkout -b feature/my-feature
-# work, commit small and often
-git fetch origin
-git merge origin/main
-git push -u origin feature/my-feature
-# open a Pull Request on GitHub -> review -> merge
+
+Komut RSS ve NewsData.io kaynaklarını bir kez çeker. Sunucu açıkken otomatik çekmek için `.env` dosyasında `NEWS_IMPORT_MINUTES=30` yazın; ilk çekim sunucu açılırken yapılır. Varsayılan kapalıdır, çünkü bir günde canlı haber varsa yeni sayılar demo haberleri yerine canlı haberlerden oluşur ve aşağıdaki demo adımları değişir.
+
+- **Gruplama:** Aynı olayın farklı yayıncılardaki haberleri tek olayda toplanır. Başlık ve açıklamadaki kelime kökleri, nadir kelimelere daha çok ağırlık verilerek (TF-IDF) karşılaştırılır. Haberler 36 saat içinde, farklı yayıncılardan ve en az iki ortak başlık kelimeli olmalıdır. Önceden kaydedilmiş olaylar yeniden gruplanmaz.
+- **Kategori:** Önce haberin bağlantısına, sonra kaynağın kategorisine bakılır. İkisi de yoksa anahtar kelimelerle tahmin edilir, eşleşme yoksa Gündem seçilir.
+- **Sıralama:** İlgi alanı ve anahtar kelimeden sonra, daha çok yayıncının yazdığı olaylar öne çıkar.
+- **Görseller:** Yayıncının RSS kaydındaki görsel kopyalanmaz, kendi adresinden gösterilir ve altına yayıncının adı yazılır. Bu, kullanım izni yerine geçmez. Siteyi herkese açmadan önce izinleri kontrol edin veya `NEWS_IMAGES=false` yazın; ayar yalnızca sonradan çekilen haberleri etkiler.
+- **Tarih:** Tarihi olmayan makale saklanır ama sayıya eklenmez.
+
+Canlı haberler geldikten sonra **Bugün için yeni sürüm oluştur** ile yeni bir sayı açın.
+
+Gazete sürümleri kullanıcı ve yerel tarih bazında numaralanır. Her sürüm manşeti, sıralamayı ve makalelerin o andaki metin ve yayıncı verilerini saklar. AI, soru isteğinde gelen sayı kimliği ve sürümünü denetler. Özet maddelerinin yayıncı bağlantıları sunucudaki sayı kaydından oluşturulur.
+
+## Hesap güvenliği ve sınırlar
+
+- **Giriş:** Aynı bağlantıdan bir hesaba 15 dakikada en fazla 5 başarısız deneme yapılabilir. Başarılı giriş sayacı sıfırlar.
+- **Yapay zekâ:** Okur başına saatte 20 istek. Her sayının özeti bir kez üretilip saklandığı için tekrar açmak hakkı azaltmaz.
+- **Şifre sıfırlama:** Bağlantı 1 saat geçerlidir ve bir kez kullanılır. Şifre değişince bütün oturumlar kapanır.
+- Sınır dolunca API `429` ve `Retry-After` döndürür. Sınırlar `app/limits.py` dosyasındadır.
+- Geçersiz girişte API, alan adını ve Türkçe mesajı döndürür; gönderilen değeri geri yazmaz.
+
+Uygulama bir ters vekil sunucunun (ör. Nginx) arkasındaysa Uvicorn'u `--proxy-headers` ile çalıştırın, yoksa bütün okurlar aynı IP adresinden geliyor sayılır.
+
+## Testler
+
+```sh
+python -m pip install -r requirements-dev.txt
+createdb mydaily_test
+pytest
 ```
+
+Testler, adı `test` ile biten ayrı bir veritabanı ister ve tablolarını boşaltır. Farklı bir bağlantı için `TEST_DATABASE_URL` kullanın. Yapay zekâ cevapları testlerde taklit edilir. GitHub Actions her PR'da aynı testleri çalıştırır (`.github/workflows/tests.yml`).
+
+## Giderilen sorunlar (20 Aralık 2026)
+
+| Sorun | Çözüm |
+| --- | --- |
+| Aynı olayın haberleri birleşmiyordu | Kelime ağırlıklı gruplama. Yaklaşık 900 olaylık canlı denemede birden fazla yayıncılı olay sayısı 3'ten 86'ya çıktı. |
+| Bilim ve Kültür-Sanat boştu, haberlerin çoğu Gündem'e düşüyordu | Kaynağın kategorisi kullanılıyor, bu iki alan için beş RSS beslemesi eklendi. |
+| Genel sorularda yapay zekâya eksik haber gidiyordu | Genel sorularda sayının ilk haberleri gönderiliyor. |
+| Geçersiz kayıtta şifre hata cevabında dönüyordu | Türkçe, alan bazlı hata cevabı. |
+| Giriş ve yapay zekâ için deneme sınırı yoktu | Veritabanında tutulan sınırlar. |
+| Haberler yalnızca elle çekiliyordu | `NEWS_IMPORT_MINUTES` ile otomatik çekme. |
+| Otomatik test yoktu | `pytest` testleri ve GitHub Actions. |
+| İçerik aynıyken yeni sürüm oluşuyordu | Değişiklik yoksa mevcut sürüm korunuyor. |
+| Canlı haberlerde görsel yoktu | Yayıncı adıyla RSS görseli. |
+| Şifre sıfırlama yoktu | E-posta bağlantısıyla sıfırlama. |
+| Kaydedilen haber hâlâ "Haberi kaydet" gösteriyordu; beğenme ve gizleme yoktu | Kartlarda ve haber sayfasında durum gösteren, geri alınabilen düğmeler. |
+| Yapay zekâ özeti sohbet panelinde kalıyordu | Özet ön sayfanın en üstünde. |
+| Mobilde üst bölüm çok yer kaplıyordu | Tek satırlık, yana kayan menüler. |
+
+## Ekip ve görev dağılımı
+
+| Üye | Görev |
+| --- | --- |
+| Ezgi [Soyadı] | Backend ve API, oturum, tercihler ve gazete uçları |
+| [Ad Soyad] | Veritabanı ve haber verisi, Alembic, seed ve canlı haber toplama |
+| [Ad Soyad] | AI özeti ve entegrasyonu, kaynak bağlama ve servis durumları |
+| [Ad Soyad] | Gazete arayüzü ve uçtan uca doğrulama, masaüstü ve mobil akış |
+
+## Ders asistanlarına İngilizce bildirim taslağı
+
+**Subject — SENG 461 project topic and team | MyDaily AI**
+
+Dear SENG 461 Teaching Assistants,
+
+Our team would like to register **MyDaily AI** as our term project. It is a personalized daily newspaper that groups coverage of the same event from multiple publishers. Readers can select their interests, browse and save stories, and request a short Turkish briefing with source links based on the edition they are reading.
+
+Our team members and responsibilities are:
+
+- Ezgi [Last name], [Student ID] — Backend and REST API
+- [Full name], [Student ID] — Database and news ingestion
+- [Full name], [Student ID] — AI summarization and integration
+- [Full name], [Student ID] — Newspaper interface and end-to-end verification
+
+Best regards,
+
+The MyDaily AI team
+
+## Git iş akışı
+
+Korumalı `main` dalından `feature/...` veya `fix/...` dalı açın. Değişiklikleri küçük commit'lerle ilerletin ve en az bir ekip onayıyla PR üzerinden birleştirin. Anahtarları yerel `.env` dosyasında tutun.
