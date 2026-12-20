@@ -21,6 +21,16 @@ class Credentials(BaseModel):
         return value
 
 
+class ResetRequest(BaseModel):
+    email: str = Field(max_length=254, examples=["teknoloji@example.test"])
+    normalize_email = field_validator("email")(Credentials.normalize_email.__func__)
+
+
+class ResetConfirm(BaseModel):
+    token: str = Field(min_length=20, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+
+
 class Preferences(BaseModel):
     interests: list[CategorySlug] = Field(max_length=8, examples=[["teknoloji", "bilim"]])
     keywords: list[str] = Field(max_length=20, examples=[["Galatasaray"]])
@@ -57,6 +67,9 @@ class Story(BaseModel):
     image_url: str | None
     image_credit: str | None
     sources: list[PublisherLink]
+    saved: bool = False
+    liked: bool = False
+    hidden: bool = False
 
 
 class EditionInfo(BaseModel):
@@ -69,6 +82,10 @@ class EditionInfo(BaseModel):
 class EditionView(EditionInfo):
     demo: bool
     stories: list[Story]
+
+
+class RefreshedEdition(EditionView):
+    changed: bool
 
 
 class Question(BaseModel):

@@ -1,13 +1,42 @@
+import asyncio
+import logging
+import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.errors import validation_error
 from app.routes.api import router
+from app.services.import_news import main as import_news
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="MyDaily AI", version="1.0.0")
+logger = logging.getLogger("uvicorn.error")
+
+
+async def import_regularly(minutes):
+    while True:
+        try:
+            logger.info("Haber toplama: %s yeni makale.", await asyncio.to_thread(import_news))
+        except Exception:
+            logger.exception("Haber toplama başarısız, sonraki turda yeniden denenecek.")
+        await asyncio.sleep(minutes * 60)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    minutes = int(os.getenv("NEWS_IMPORT_MINUTES") or 0)
+    task = asyncio.create_task(import_regularly(minutes)) if minutes > 0 else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="MyDaily AI", version="1.0.0", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, validation_error)
 app.include_router(router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 

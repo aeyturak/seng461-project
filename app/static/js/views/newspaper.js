@@ -1,33 +1,36 @@
 // Front and category pages of an edition: lead story, short news, category sections and the new version button.
 
 import {api} from '../api.js';
-import {aiPanel, setChatEdition} from '../chat.js';
+import {briefingPanel, setChatEdition} from '../chat.js';
 import {dateText, node, status} from '../dom.js';
 import {setEditionLabels} from '../masthead.js';
 import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
-import {article, figure, storyTitle} from './cards.js';
+import {article, figure, publishers, storyActions, storyTitle} from './cards.js';
 
 export function newspaper(edition, category) {
   setChatEdition(edition);
   setEditionLabels(dateText(edition.date), (edition.demo ? 'Demo · ' : '') + 'Sayı ' + edition.version +
     (edition.id ? ' · N° ' + edition.id : ''));
+  const visible = edition.stories.filter((story) => !story.hidden);
   if (category) {
     const section = node('section', null, 'section');
     const grid = node('div', null, 'story-grid');
-    const stories = edition.stories.filter((story) => story.category === category);
+    const stories = visible.filter((story) => story.category === category);
     section.append(node('h2', categories[category]), grid);
     if (!stories.length) grid.append(node('p', 'Bu kategoride haber yok.'));
     stories.forEach((story) => grid.append(article(story, edition)));
     return section;
   }
-  const [leadStory, ...others] = edition.stories;
+  const [leadStory, ...others] = visible;
   if (!leadStory) return node('p', 'Bu sayı için henüz haber yok.');
   const layout = node('div');
   const front = node('div', null, 'front');
   const lead = node('article', null, 'lead');
   lead.append(node('p', categories[leadStory.category] + ' / Manşet', 'kicker'),
     storyTitle(leadStory, edition, 'h1'), node('p', leadStory.summary, 'dek'));
+  lead.append(publishers(leadStory) ?? '');
+  if (user && edition.id) lead.append(storyActions(leadStory, lead));
   if (leadStory.image_url) lead.append(figure(leadStory));
   const aside = node('aside', null, 'side');
   const briefs = node('section', null, 'shorts');
@@ -35,12 +38,13 @@ export function newspaper(edition, category) {
   others.slice(0, 3).forEach((story) => briefs.append(article(story, edition, 'short-item')));
   if (!others.length) briefs.append(node('p', 'Bu sayıda başka haber yok.'));
   aside.append(briefs);
-  aiPanel(aside);
   front.append(lead, aside);
-  layout.append(front);
-  const sections = [...new Set(['teknoloji', 'ekonomi', 'bilim', 'dunya', ...others.map((story) => story.category)])];
+  layout.append(briefingPanel(edition), front);
+  // The short news are not repeated below. The order comes from the edition: the reader's interests first.
+  const rest = others.slice(3);
+  const sections = new Set(rest.map((story) => story.category));
   sections.forEach((slug) => {
-    const items = others.filter((story) => story.category === slug);
+    const items = rest.filter((story) => story.category === slug);
     if (!items.length) return;
     const section = node('section', null, 'section');
     const sectionTitle = node('h2', categories[slug]);
@@ -57,7 +61,8 @@ export function newspaper(edition, category) {
       button.disabled = true;
       try {
         const next = await api('/editions/today', {method: 'POST'});
-        if (button.isConnected) navigate('#sayi/' + next.id);
+        if (!next.changed) feedback.textContent = 'Son sürümden beri değişen haber yok.';
+        if (button.isConnected && next.id !== edition.id) navigate('#sayi/' + next.id);
       } catch (error) {
         feedback.textContent = error.message;
       } finally {

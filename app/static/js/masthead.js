@@ -43,6 +43,11 @@ export function masthead(route, category, editionId) {
     }
     menu.append(item);
   }
+  // On small screens both menus scroll sideways: bring the current page into view.
+  for (const strip of [account, menu]) {
+    const current = strip.querySelector('[aria-current]');
+    if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+  }
 }
 
 export function setEditionLabels(date, edition) {

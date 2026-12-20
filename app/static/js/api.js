@@ -11,8 +11,8 @@ export async function api(path, options = {}) {
   if (response.status === 204) return;
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
-    const error = new Error(typeof problem.detail === 'string' ? problem.detail :
-      response.status === 422 ? 'Girilen bilgileri kontrol edin.' : 'İşlem tamamlanamadı.');
+    const fields = Array.isArray(problem.errors) ? problem.errors.map((item) => item.message).join(' ') : '';
+    const error = new Error(fields || (typeof problem.detail === 'string' ? problem.detail : 'İşlem tamamlanamadı.'));
     error.code = response.status;
     throw error;
   }
