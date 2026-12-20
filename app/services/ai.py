@@ -520,6 +520,12 @@ STOPWORDS = set("ve ile bir bu şu o da de mi mı mu mü ne neler nedir nasıl i
                 "bugün bugünkü son haber haberler hakkında var oldu olan ki ya veya ama".split())
 
 
+# "Bugünün önemli gelişmeleri nelerdir?" gibi genel sorularin kelimeleri (ilk 5 harf). Konu belirtmezler;
+# haberlerde aranirsa icinde rastgele "bugün" gecen haberler secilir ve mansetler disarida kalir.
+GENERAL_STEMS = set("bugün günün günde dünkü geliş neler öneml başlı özet özetl kısac yaşan olayl manşe anlat "
+                    "hangi haber olay olayı bana sayı sayıd gazet".split())
+
+
 def _keywords(text):
     words = re.findall(r"\w+", tr_lower(text))
     return [w for w in words if len(w) > 2 and w not in STOPWORDS]
@@ -528,7 +534,7 @@ def _keywords(text):
 def find_relevant(question, articles, limit=8):
     """Soruyla en cok kelime ortak olan haberleri bulur (basit arama, embedding gerekmez).
     Kelimenin ilk 5 harfine bakiyoruz ki 'ekonomisi' ile 'ekonomi' eslessin."""
-    stems = {w[:5] for w in _keywords(question)}
+    stems = {w[:5] for w in _keywords(question)} - GENERAL_STEMS
     if not stems:
         return articles[:limit]
     scored = []

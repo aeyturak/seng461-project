@@ -16,7 +16,7 @@ def story_snapshot(event, articles, preferred=None):
         "sources": [
             {"article_id": article.id, "publisher": article.source.name,
              "title": article.title, "url": article.url, "summary": article.summary,
-             "published_at": article.published_at.isoformat() if article.published_at else None}
+             "published_at": article.published_at.astimezone(timezone.utc).isoformat() if article.published_at else None}
             for article in articles
         ],
     }
@@ -61,7 +61,8 @@ def make_edition(db, user, day, force=False):
         newest = max((article.published_at if article.published_at.tzinfo else
                       article.published_at.replace(tzinfo=timezone.utc)).timestamp() for article in group)
         return (event.category in interests, keyword_matches,
-                max(article.importance for article in group), newest, -event.id)
+                max(article.importance for article in group),
+                len({article.source_id for article in group}), newest, -event.id)
 
     visible = [group for event_id, group in groups.items() if event_id not in hidden_events]
     live = [group for group in visible if not group[0].event.demo]
@@ -74,6 +75,8 @@ def make_edition(db, user, day, force=False):
     for article in earlier_articles:
         groups[article.event_id].append(article)
     stories = [story_snapshot(group[0].event, group) for group in ranked]
+    if latest and [entry.snapshot for entry in latest.stories] == stories:
+        return latest  # Nothing changed: do not fill the archive with identical versions.
     edition = Edition(user_id=user.id, local_date=day, version=latest.version + 1 if latest else 1,
                       headline=stories[0]["title"] if stories else None)
     edition.stories = [EditionStory(position=index, event_id=story["id"], snapshot=story)

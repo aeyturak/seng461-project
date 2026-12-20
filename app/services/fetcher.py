@@ -50,6 +50,13 @@ RSS_SOURCES = [
     {"name": "TRT Haber Spor", "url": "https://www.trthaber.com/spor_articles.rss", "category": "spor"},
     # Saglik
     {"name": "NTV Saglik", "url": "https://www.ntv.com.tr/saglik.rss", "category": "saglik"},
+    # Bilim
+    {"name": "Evrim Agaci", "url": "https://evrimagaci.org/rss.xml", "category": "bilim"},
+    {"name": "Arkeofili", "url": "https://arkeofili.com/feed/", "category": "bilim"},
+    # Kultur-Sanat
+    {"name": "TRT Haber", "url": "https://www.trthaber.com/kultur_sanat_articles.rss", "category": "kultur-sanat"},
+    {"name": "Anadolu Ajansi", "url": "https://www.aa.com.tr/tr/rss/default?cat=kultur", "category": "kultur-sanat"},
+    {"name": "Cumhuriyet", "url": "https://www.cumhuriyet.com.tr/rss/kultur-sanat", "category": "kultur-sanat"},
     # Teknoloji
     {"name": "Webtekno", "url": "https://www.webtekno.com/rss.xml", "category": "teknoloji"},
     {"name": "ShiftDelete.Net", "url": "https://shiftdelete.net/feed", "category": "teknoloji"},
