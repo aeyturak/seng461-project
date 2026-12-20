@@ -18,6 +18,8 @@ from app.services import edition_ai
 router = APIRouter(prefix="/api/v1")
 Db = Annotated[Session, Depends(get_db)]
 Token = Annotated[str | None, Cookie(alias=auth.COOKIE)]
+# DailySummary.question of an edition briefing; reader questions have at least 3 characters.
+BRIEFING = ""
 
 
 def current_user(db: Db, token: Token = None):
@@ -199,6 +201,35 @@ def ask(body: schemas.Question, db: Db, user: Reader):
     answer = {"edition_id": body.edition_id, "version": body.version,
               "items": items, "limitation": limitation}
     db.add(DailySummary(edition_id=body.edition_id, question=body.question, answer=answer))
+    db.commit()
+    return answer
+
+
+def stored_briefing(db, edition_id):
+    return db.scalar(select(DailySummary).where(
+        DailySummary.edition_id == edition_id, DailySummary.question == BRIEFING
+    ).order_by(DailySummary.id).limit(1))
+
+
+@router.get("/editions/{edition_id}/briefing", response_model=schemas.Answer, tags=["Yapay zekâ"])
+def edition_briefing(edition_id: int, db: Db, user: Reader):
+    edition = owned_edition(db, user, edition_id)
+    cached = stored_briefing(db, edition_id)
+    if cached:
+        return cached.answer
+    version = edition.version
+    stories = [entry.snapshot for entry in edition.stories]
+    db.rollback()  # Release the connection while the model is answering.
+    items, limitation = edition_ai.briefing(stories)
+    answer = {"edition_id": edition_id, "version": version, "items": items, "limitation": limitation}
+    if not items:
+        return answer  # Not stored, so the next request can try again.
+    # Concurrent first requests: the edition lock lets only one of them store its answer.
+    db.execute(select(Edition.id).where(Edition.id == edition_id).with_for_update())
+    cached = stored_briefing(db, edition_id)
+    if cached:
+        return cached.answer
+    db.add(DailySummary(edition_id=edition_id, question=BRIEFING, answer=answer))
     db.commit()
     return answer
 
