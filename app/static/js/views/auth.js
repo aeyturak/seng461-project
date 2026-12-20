@@ -1,7 +1,7 @@
 // Login and registration form.
 
 import {api} from '../api.js';
-import {documentView, inputField, node, status} from '../dom.js';
+import {documentView, inputField, link, node, status} from '../dom.js';
 import {navigate} from '../navigation.js';
 import {setUser} from '../session.js';
 
@@ -18,6 +18,9 @@ export function authView(register) {
   form.append(emailField, passwordField, button, feedback);
   view.append(form);
   if (!register) {
+    const forgot = node('p');
+    forgot.append(link('Şifremi unuttum', '#sifremi-unuttum'));
+    view.append(forgot);
     view.append(node('p', 'Demo hesapları: teknoloji@example.test veya ekonomi@example.test'));
     view.append(node('p', 'Demo şifresi: DemoGazete2026!'));
   }

@@ -10,6 +10,7 @@ import {archiveView} from './views/archive.js';
 import {authView} from './views/auth.js';
 import {newspaper} from './views/newspaper.js';
 import {preferencesView} from './views/preferences.js';
+import {resetConfirmView, resetRequestView} from './views/reset.js';
 import {savedView} from './views/saved.js';
 import {storyView} from './views/story.js';
 
@@ -28,6 +29,8 @@ export async function render() {
   let view;
   try {
     if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
+    else if (route === 'sifremi-unuttum') view = resetRequestView();
+    else if (route === 'sifre-yenile') view = resetConfirmView(first);
     else if (!user && (editionId || ['tercihler', 'arsiv', 'kaydedilenler', 'kayitli-haber'].includes(route))) {
       view = authView(false);
     } else if (route === 'tercihler') view = preferencesView(await api('/preferences'));
@@ -38,7 +41,7 @@ export async function render() {
         route === 'demo-haber' ? '/demo/stories/' + first : '/stories/' + first;
       const story = await api(path);
       if (current !== revision) return;
-      view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber' ? second : null);
+      view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber');
       if (user) api('/articles/' + story.article_id + '/interactions', {
         method: 'POST', body: {action: 'read'}
       }).catch(() => {});

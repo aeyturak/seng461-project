@@ -1,4 +1,4 @@
-// Edition chat dialog and the front page's AI brief that opens it; answers come from /ai/ask.
+// Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
 import {api} from './api.js';
 import {dateText, link, node, renderSource, status} from './dom.js';
@@ -13,7 +13,6 @@ const chatLog = document.querySelector('#chat-log');
 const chatForm = document.querySelector('#chat-form');
 const chatQuestion = document.querySelector('#chat-question');
 const chatSend = chatForm.querySelector('button');
-const defaultQuestion = 'Bugünün gelişmeleri nelerdir?';
 let chatContext = null;
 let chatOpener = null;
 
@@ -72,7 +71,7 @@ async function checkChat(context) {
   return context.checking;
 }
 
-async function openChat(opener, askDefault = false) {
+async function openChat(opener) {
   const context = chatContext;
   if (!context) return;
   if (!chatDialog.open) {
@@ -83,8 +82,7 @@ async function openChat(opener, askDefault = false) {
   }
   const ready = await checkChat(context);
   if (ready && context === chatContext && chatDialog.open) {
-    if (askDefault) sendChatQuestion(defaultQuestion);
-    else if (document.activeElement === chatClose) chatQuestion.focus();
+    if (document.activeElement === chatClose) chatQuestion.focus();
   }
 }
 
@@ -95,6 +93,22 @@ function chatMessage(label, className) {
   const body = chatLog.parentElement;
   body.scrollTop = body.scrollHeight;
   return message;
+}
+
+function renderAnswer(target, edition, result) {
+  if (result.items.length) {
+    const list = node('ul');
+    for (const item of result.items) {
+      const row = node('li', item.text);
+      const citations = node('p', null, 'citations');
+      citations.append(link('Haber', '#haber/' + edition.id + '/' + item.event_id));
+      item.sources.forEach((source) => citations.append(' · ', renderSource(source)));
+      row.append(citations);
+      list.append(row);
+    }
+    target.append(list);
+  }
+  if (result.limitation) target.append(status(result.limitation));
 }
 
 async function sendChatQuestion(question) {
@@ -114,19 +128,7 @@ async function sendChatQuestion(question) {
       edition_id: edition.id, version: edition.version, question
     }});
     answer.replaceChildren();
-    if (result.items.length) {
-      const list = node('ul');
-      for (const item of result.items) {
-        const row = node('li', item.text);
-        const citations = node('p');
-        citations.append(link('Haber', '#haber/' + edition.id + '/' + item.event_id));
-        item.sources.forEach((source) => citations.append(' · ', renderSource(source)));
-        row.append(citations);
-        list.append(row);
-      }
-      answer.append(list);
-    }
-    if (result.limitation) answer.append(status(result.limitation));
+    renderAnswer(answer, edition, result);
   } catch (error) {
     answer.replaceChildren(status(error.message, true));
   } finally {
@@ -157,11 +159,56 @@ export function initChat() {
   };
 }
 
-export function aiPanel(aside) {
-  const brief = node('section', null, 'brief');
-  const button = node('button', 'Bugünün gelişmelerini sor');
-  button.type = 'button';
-  button.onclick = () => openChat(button, true);
-  brief.append(node('h2', 'Günün Özeti'), node('p', 'Bu sayının haberlerinden kaynaklı bir özet alın.'), button);
-  aside.prepend(brief);
+// Briefings already requested on this page, so moving between views does not ask the model again.
+const briefings = new Map();
+
+function loadBriefing(edition) {
+  if (!briefings.has(edition.id)) {
+    const request = api('/editions/' + edition.id + '/briefing');
+    briefings.set(edition.id, request);
+    request.catch(() => briefings.delete(edition.id));
+  }
+  return briefings.get(edition.id);
+}
+
+// "Günün Özeti": the AI briefing, shown above the lead story.
+export function briefingPanel(edition) {
+  const panel = node('section', null, 'brief');
+  const body = node('div', null, 'brief-body');
+  const heading = node('h2', 'Günün Özeti');
+  heading.id = 'brief-title';
+  panel.setAttribute('aria-labelledby', heading.id);
+  const header = node('div', null, 'brief-header');
+  header.append(heading);
+  panel.append(header, body);
+  if (!user || !edition.id) {
+    const text = node('p', 'Yapay zekânın hazırladığı kaynaklı gündem özeti için ');
+    text.append(link('giriş yapın', '#giris'), '.');
+    body.append(text);
+    return panel;
+  }
+  const ask = node('button', 'Bu sayıya soru sor');
+  ask.type = 'button';
+  ask.onclick = () => openChat(ask);
+  header.append(ask);
+  const load = async () => {
+    body.replaceChildren(status('Yapay zekâ özeti hazırlanıyor…'));
+    try {
+      const {configured} = await api('/ai/status');
+      if (!configured) {
+        body.replaceChildren(node('p', 'Yapay zekâ servisi yapılandırılmadığı için özet gösterilemiyor.'));
+        return;
+      }
+      const result = await loadBriefing(edition);
+      body.replaceChildren();
+      renderAnswer(body, edition, result);
+    } catch (error) {
+      const retry = node('button', 'Tekrar dene');
+      retry.type = 'button';
+      retry.onclick = load;
+      body.replaceChildren(status(error.message, true), retry);
+    }
+  };
+  load();
+  return panel;
 }
