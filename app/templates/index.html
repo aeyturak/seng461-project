@@ -3,8 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f4ed">
+  <meta name="theme-color" content="#f7f4ed" data-light="#f7f4ed" data-dark="#1d1b18">
   <title>MyDaily AI — Kişisel gazeteniz</title>
+  <script>
+    // Apply a saved Light/Dark choice before the stylesheet loads, so the first paint is already in that theme.
+    // theme.js handles later changes and the switcher.
+    try {
+      const theme = localStorage.getItem('theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      meta.content = dark ? meta.dataset.dark : meta.dataset.light;
+    } catch {}
+  </script>
   <link rel="stylesheet" href="/static/css/paper.css">
   <script type="module" src="/static/js/main.js"></script>
 </head>
@@ -13,7 +24,17 @@
   <header class="masthead page">
     <div class="utility">
       <span id="paper-date">Günlük gazete</span>
-      <nav id="account" aria-label="Hesap ve gazete"></nav>
+      <div class="utility-end">
+        <nav id="account" aria-label="Hesap ve gazete"></nav>
+        <div id="theme-picker" class="theme-switch" role="radiogroup" aria-labelledby="theme-label">
+          <span id="theme-label">Tema</span>
+          <span class="theme-options">
+            <label><input type="radio" name="theme" value="system">Sistem</label>
+            <label><input type="radio" name="theme" value="light">Açık</label>
+            <label><input type="radio" name="theme" value="dark">Koyu</label>
+          </span>
+        </div>
+      </div>
     </div>
     <a class="brand" href="#gazete" aria-label="MyDaily AI, ön sayfa">MyDaily <span>AI</span></a>
     <div class="imprint"><span id="edition-label">Kişisel gazeteniz</span></div>
