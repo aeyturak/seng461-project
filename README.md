@@ -25,7 +25,8 @@ Gazeteyi `http://127.0.0.1:8000/`, Swagger'ı `http://127.0.0.1:8000/docs` adres
 | `COOKIE_SECURE` | Yerelde HTTP için `false`, HTTPS dağıtımında `true`. |
 | `NEWS_API_KEY` | İsteğe bağlı NewsData.io anahtarı. RSS anahtarsız çalışır. |
 | `GROQ_API_KEY` | Groq ile Türkçe AI soru-cevap için gerekli. Boşsa arayüz yapılandırma durumunu gösterir. |
-| `GROQ_MODEL` | JSON modu destekleyen Groq modeli. Varsayılan `llama-3.3-70b-versatile`. |
+| `GROQ_MODEL` | JSON modu destekleyen Groq modeli. Varsayılan `qwen/qwen3.8-27b`. |
+| `GROQ_OUTPUT_TPM` | Dakikadaki çıktı token sınırı. Varsayılan `1000`, `0` sınırı kapatır. |
 
 Kategori kayıtları Alembic migration'ında eklenir. Demo seed bugünü ve önceki iki günü `Europe/Istanbul` saat diliminde hazırlar. Aynı gün tekrar çalıştırılabilir. Demo kaynakları kurmaca yayıncıların uygulama içi kaynak sayfalarıdır. Manşet görseli flowcomm'un İstanbul Boğazı fotoğrafıdır ve gazetede kadrajlanarak kullanılır. [Fotoğraf ve kredi](https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
 
