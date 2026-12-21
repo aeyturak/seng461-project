@@ -1,29 +1,13 @@
 // Stories the signed-in reader has opened in this tab. The API stores them but does not return them yet, so the marks
-// come from sessionStorage. The list belongs to one account: with any other reader it is dropped.
+// come from the tab's own memory.
 
 import {api} from './api.js';
 import {user} from './session.js';
+import {recall, remember} from './tab-store.js';
 
 const KEY = 'read-stories';
-
-function load() {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY));
-    if (saved && saved.reader === user?.email) return new Set(saved.ids);
-    sessionStorage.removeItem(KEY);
-  } catch {
-    // The browser blocks storage: nothing is marked.
-  }
-  return new Set();
-}
-
-function save(ids) {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify({reader: user?.email, ids: [...ids]}));
-  } catch {
-    // As above.
-  }
-}
+const load = () => new Set(recall(KEY));
+const save = (ids) => remember(KEY, [...ids]);
 
 export const isRead = (story) => load().has(story.id);
 
