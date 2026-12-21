@@ -39,6 +39,35 @@
   </script>
   <noscript><style>#boot { display: none; }</style></noscript>
   <link rel="stylesheet" href="/static/css/paper.css">
+  <!-- Every module behind main.js, so the browser asks for all of them at once instead of import by import. A module
+       that is missing here still loads, only later. -->
+  <link rel="modulepreload" href="/static/js/answer.js">
+  <link rel="modulepreload" href="/static/js/api.js">
+  <link rel="modulepreload" href="/static/js/chat.js">
+  <link rel="modulepreload" href="/static/js/dom.js">
+  <link rel="modulepreload" href="/static/js/editions.js">
+  <link rel="modulepreload" href="/static/js/fields.js">
+  <link rel="modulepreload" href="/static/js/keywords.js">
+  <link rel="modulepreload" href="/static/js/masthead.js">
+  <link rel="modulepreload" href="/static/js/navigation.js">
+  <link rel="modulepreload" href="/static/js/offline.js">
+  <link rel="modulepreload" href="/static/js/read.js">
+  <link rel="modulepreload" href="/static/js/router.js">
+  <link rel="modulepreload" href="/static/js/session.js">
+  <link rel="modulepreload" href="/static/js/share.js">
+  <link rel="modulepreload" href="/static/js/tab-store.js">
+  <link rel="modulepreload" href="/static/js/theme.js">
+  <link rel="modulepreload" href="/static/js/toast.js">
+  <link rel="modulepreload" href="/static/js/views/archive.js">
+  <link rel="modulepreload" href="/static/js/views/auth.js">
+  <link rel="modulepreload" href="/static/js/views/cards.js">
+  <link rel="modulepreload" href="/static/js/views/newspaper.js">
+  <link rel="modulepreload" href="/static/js/views/preferences.js">
+  <link rel="modulepreload" href="/static/js/views/problem.js">
+  <link rel="modulepreload" href="/static/js/views/reset.js">
+  <link rel="modulepreload" href="/static/js/views/saved.js">
+  <link rel="modulepreload" href="/static/js/views/skeleton.js">
+  <link rel="modulepreload" href="/static/js/views/story.js">
   <script type="module" src="/static/js/main.js"></script>
 </head>
 <body>
