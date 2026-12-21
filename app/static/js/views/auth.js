@@ -2,8 +2,8 @@
 
 import {api} from '../api.js';
 import {documentView, inputField, link, node, status} from '../dom.js';
-import {navigate} from '../navigation.js';
-import {setUser} from '../session.js';
+import {navigate, returnRoute} from '../navigation.js';
+import {sessionEnded, setUser} from '../session.js';
 
 export function authView(register) {
   const view = documentView(register ? 'Kayıt Ol' : 'Giriş Yap');
@@ -16,6 +16,11 @@ export function authView(register) {
   const button = node('button', register ? 'Kayıt ol' : 'Giriş yap');
   const feedback = status('');
   form.append(emailField, passwordField, button, feedback);
+  if (sessionEnded && !register) {
+    const notice = node('p', 'Oturumun sona erdi. Kaldığın sayfaya dönmek için yeniden giriş yap.', 'notice');
+    notice.setAttribute('role', 'alert');
+    view.append(notice);
+  }
   view.append(form);
   if (!register) {
     const forgot = node('p');
@@ -32,7 +37,7 @@ export function authView(register) {
       setUser(await api('/auth/' + (register ? 'register' : 'login'), {
         method: 'POST', body: {email: email.value, password: password.value}
       }));
-      navigate('#tercihler');
+      navigate(register ? '#tercihler' : returnRoute);
     } catch (error) {
       feedback.textContent = error.message;
     } finally {

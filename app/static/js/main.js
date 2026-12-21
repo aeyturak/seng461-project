@@ -17,7 +17,7 @@ document.querySelector('.skip').addEventListener('click', (event) => {
 setRenderer(render);
 window.addEventListener('hashchange', render);
 Promise.all([api('/categories'), api('/preferences').catch((error) => {
-  if (error.code === 401) return null;
+  if (error.status === 401) return null;
   throw error;
 })]).then(([labels, profile]) => {
   setCategories(labels);

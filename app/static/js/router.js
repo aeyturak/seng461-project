@@ -4,8 +4,8 @@ import {api} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
 import {content, status} from './dom.js';
 import {masthead, setEditionLabels} from './masthead.js';
-import {navigate} from './navigation.js';
-import {categories, setUser, user} from './session.js';
+import {setReturnRoute} from './navigation.js';
+import {categories, user} from './session.js';
 import {archiveView} from './views/archive.js';
 import {authView} from './views/auth.js';
 import {newspaper} from './views/newspaper.js';
@@ -14,6 +14,7 @@ import {resetConfirmView, resetRequestView} from './views/reset.js';
 import {savedView} from './views/saved.js';
 import {storyView} from './views/story.js';
 
+const authRoutes = ['giris', 'kayit', 'sifremi-unuttum', 'sifre-yenile'];
 let revision = 0;
 
 export async function render() {
@@ -25,6 +26,7 @@ export async function render() {
   const editionId = route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
   masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
   setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
+  if (!authRoutes.includes(route)) setReturnRoute(route ? location.hash : '#gazete');
   content.replaceChildren(status('Yükleniyor…'));
   let view;
   try {
@@ -52,13 +54,9 @@ export async function render() {
     }
   } catch (error) {
     if (current !== revision) return;
-    if (error.code === 401 && user) {
-      setUser(null);
-      navigate('#giris');
-      return;
-    }
+    if (error.status === 401) return;  // api.js has already sent the reader to the login page.
     setChatEdition(null);
-    view = status(error.message === 'Failed to fetch' ? 'Bağlantı kurulamadı. Tekrar deneyin.' : error.message, true);
+    view = status(error.message, true);
   }
   if (current === revision) {
     content.replaceChildren(view);

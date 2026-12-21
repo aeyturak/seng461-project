@@ -1,6 +1,6 @@
 // Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
-import {api} from './api.js';
+import {AI_TIMEOUT, api} from './api.js';
 import {dateText, link, node, renderSource, status} from './dom.js';
 import {user} from './session.js';
 
@@ -138,7 +138,7 @@ async function sendChatQuestion(question) {
   reply.append(answer);
   try {
     const edition = context.edition;
-    const result = await api('/ai/ask', {method: 'POST', body: {
+    const result = await api('/ai/ask', {method: 'POST', timeout: AI_TIMEOUT, body: {
       edition_id: edition.id, version: edition.version, question
     }});
     answer.replaceChildren();
@@ -183,7 +183,7 @@ const briefings = new Map();
 
 function loadBriefing(edition) {
   if (!briefings.has(edition.id)) {
-    const request = api('/editions/' + edition.id + '/briefing');
+    const request = api('/editions/' + edition.id + '/briefing', {timeout: AI_TIMEOUT});
     briefings.set(edition.id, request);
     request.catch(() => briefings.delete(edition.id));
   }
@@ -238,10 +238,12 @@ export function briefingPanel(edition) {
       renderAnswer(body, edition, result);
       shorten(body.querySelector('ul'));
     } catch (error) {
+      body.replaceChildren(status(error.message, true));
+      if (error.status === 429) return;  // The hourly limit: the message says how long to wait.
       const retry = node('button', 'Tekrar dene');
       retry.type = 'button';
       retry.onclick = load;
-      body.replaceChildren(status(error.message, true), retry);
+      body.append(retry);
     }
   };
   load();
