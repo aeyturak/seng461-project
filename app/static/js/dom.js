@@ -2,9 +2,11 @@
 
 export const content = document.querySelector('#content');
 const dateFormat = new Intl.DateTimeFormat('tr-TR', {dateStyle: 'full', timeZone: 'Europe/Istanbul'});
-export const timestampFormat = new Intl.DateTimeFormat('tr-TR', {
+const timestampFormat = new Intl.DateTimeFormat('tr-TR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul'
 });
+const dayFormat = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Istanbul'});  // 2026-12-21
+const agoFormat = new Intl.RelativeTimeFormat('tr', {numeric: 'auto'});
 
 export function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -19,12 +21,34 @@ export function link(label, href, external = false) {
   if (external) {
     anchor.target = '_blank';
     anchor.rel = 'noopener noreferrer';
+    const mark = node('span', '\u00a0↗\ufe0e');  // Stays on the line of the last word, and is not drawn as an emoji.
+    mark.setAttribute('aria-hidden', 'true');
+    anchor.append(mark, node('span', ' (yeni sekmede açılır)', 'visually-hidden'));
   }
   return anchor;
 }
 
 export function dateText(value) {
   return dateFormat.format(new Date(value + 'T12:00:00+03:00'));
+}
+
+// "2 saat önce" within the last week. Older times, and times that are still to come, are written as a date.
+function ago(date) {
+  const minutes = Math.floor((Date.now() - date) / 60_000);
+  const days = (Date.parse(dayFormat.format()) - Date.parse(dayFormat.format(date))) / 86_400_000;
+  if (minutes < 0 || days > 6) return timestampFormat.format(date);
+  if (minutes < 1) return 'az önce';
+  if (minutes < 60) return agoFormat.format(-minutes, 'minute');
+  return minutes < 24 * 60 ? agoFormat.format(-Math.floor(minutes / 60), 'hour') : agoFormat.format(-days, 'day');
+}
+
+export function timeNode(value, relative = false) {
+  const date = new Date(value);
+  const full = timestampFormat.format(date);
+  const time = node('time', relative ? ago(date) : full);
+  time.dateTime = date.toISOString();
+  if (relative) time.title = full;
+  return time;
 }
 
 // An error also gets an icon and a bar (paper.css), so it does not differ from other messages by colour alone.

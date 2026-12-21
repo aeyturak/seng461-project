@@ -5,6 +5,7 @@ import {hideChat, setChatEdition} from './chat.js';
 import {content, dateText} from './dom.js';
 import {masthead, setEditionLabels} from './masthead.js';
 import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
+import {markRead} from './read.js';
 import {categories, setCategories, setUser, user} from './session.js';
 import {archiveView} from './views/archive.js';
 import {authView} from './views/auth.js';
@@ -46,17 +47,19 @@ function open() {
   return opening;
 }
 
-// The first page leaves the focus alone, so Tab starts at the top of the page. After that every new view gets it.
+// The first page leaves the focus alone, so Tab starts at the top of the page. After that every new view gets it, on
+// its heading or, after going back, on the link that the reader had followed.
 function show(view, title) {
   content.replaceChildren(view);
   content.removeAttribute('aria-busy');
   pageStatus.textContent = '';
-  finishLoading();
+  const left = finishLoading();
   const heading = content.querySelector('h1, h2') ?? content;
   document.title = (title ?? heading.textContent) + ' — MyDaily AI';
   if (shown) {
-    heading.tabIndex = -1;
-    heading.focus({preventScroll: true});
+    const followed = left && [...content.querySelectorAll('a')].find((anchor) => anchor.hash === left);
+    if (!followed) heading.tabIndex = -1;
+    (followed || heading).focus({preventScroll: true});
   }
   shown = true;
 }
@@ -97,14 +100,13 @@ export async function render() {
     else if (route === 'arsiv') view = archiveView(await api('/editions'));
     else if (route === 'kaydedilenler') view = savedView(await api('/saved'));
     else if (route === 'haber' || route === 'demo-haber' || route === 'kayitli-haber') {
+      // Shared demo addresses open without an account. The answer for a reader also says what they saved and liked.
       const path = route === 'haber' ? '/editions/' + first + '/stories/' + second :
-        route === 'demo-haber' ? '/demo/stories/' + first : '/stories/' + first;
+        (route === 'demo-haber' && !user ? '/demo/stories/' : '/stories/') + first;
       const story = await api(path);
       if (current !== revision) return;
       view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber');
-      if (user) api('/articles/' + story.article_id + '/interactions', {
-        method: 'POST', body: {action: 'read'}
-      }).catch(() => {});
+      markRead(story);
     } else {
       const edition = await api(editionId ? '/editions/' + editionId : user ? '/editions/today' : '/demo');
       if (current !== revision) return;
