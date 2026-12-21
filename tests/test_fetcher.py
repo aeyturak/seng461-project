@@ -1,0 +1,31 @@
+from types import SimpleNamespace
+
+from app.services import fetcher
+
+# The shapes that Webrazzi (title) and Dünya (tag and CDATA mixed in the description) send.
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Deneme</title>
+<item>
+  <title><![CDATA[Samsung &quot;Hey ChatGPT&quot; komutunu ekliyor]]></title>
+  <link>https://site.example.test/teknoloji/samsung-1</link>
+  <description><img src="https://site.example.test/a.jpg"/><![CDATA[İstanbul&#039;da tanıtıldı.]]></description>
+</item>
+<item>
+  <title>KOCAELİ İCRA DAİRESİ MÜDÜRLÜĞÜ</title>
+  <link>https://site.example.test/resmi-ilanlar/kocaeli-icra-dairesi-2</link>
+</item>
+<item>
+  <title>Basın İlan Kurumu'ndan yeni karar</title>
+  <link>https://site.example.test/gundem/basin-ilan-kurumu-3</link>
+</item>
+</channel></rss>"""
+
+
+def test_html_codes_are_decoded_and_notices_are_skipped(monkeypatch):
+    response = SimpleNamespace(content=FEED.encode(), raise_for_status=lambda: None)
+    monkeypatch.setattr(fetcher.requests, "get", lambda *args, **kwargs: response)
+    articles = fetcher.fetch_rss({"name": "Deneme", "url": "https://site.example.test/rss"})
+    assert [(article["title"], article["description"]) for article in articles] == [
+        ('Samsung "Hey ChatGPT" komutunu ekliyor', "İstanbul'da tanıtıldı."),
+        ("Basın İlan Kurumu'ndan yeni karar", ""),
+    ]
