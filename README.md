@@ -48,7 +48,7 @@ Gazeteyi `http://127.0.0.1:8000/`, Swagger'ı `http://127.0.0.1:8000/docs` adres
 | `NEWS_API_KEY` | İsteğe bağlı NewsData.io anahtarı. RSS anahtarsız çalışır. |
 | `GROQ_API_KEY` | Groq ile Türkçe AI soru-cevap için gerekli. Boşsa arayüz yapılandırma durumunu gösterir. |
 | `GROQ_MODEL` | JSON modu destekleyen Groq modeli. Varsayılan `qwen/qwen3.8-27b`. |
-| `GROQ_OUTPUT_TPM` | Dakikadaki çıktı token sınırı. Varsayılan `1000`, `0` sınırı kapatır. |
+| `GROQ_OUTPUT_TPM` | Dakikadaki çıktı token sınırı. `.env.example` değeri `2000`; Groq'un bu model için dakikadaki 8000 token sınırına denk gelir. Tanımlanmazsa `1000`, `0` sınırı kapatır. |
 | `NEWS_IMPORT_MINUTES` | Canlı haberlerin kaç dakikada bir çekileceği. `0` (varsayılan) kapatır. |
 | `NEWS_IMAGES` | Canlı haber görselleri. `false` yazılırsa kaydedilmez. |
 | `APP_URL` | Şifre sıfırlama bağlantısının başındaki site adresi. Varsayılan `http://127.0.0.1:8000`. |
@@ -72,7 +72,7 @@ Projeyi güncelledikten sonra `alembic upgrade head` komutunu yeniden çalışt�
 5. **Arşiv** ekranında geçmiş tarihli bir sayı seçin. AI panelinde bu sayıya ilişkin bir soru sorun. Sonra bugünkü gazetede bir haberi gizleyip yeni sürüm oluşturun ve arşivde önceki sürümün aynı manşet ve haber sırasına sahip olduğunu kontrol edin.
 6. Ayrı bir tarayıcı oturumunda ekonomi hesabıyla giriş yapın. Gazetenin manşetini, tercihleri ve kaydedilenleri karşılaştırın. Diğer hesaba ait sayı kimliğiyle `GET /api/v1/editions/{id}` çağrısının 404 verdiğini kontrol edin.
 
-Sunucu, modele dakikada yaklaşık bir yanıt yazdırır (`GROQ_OUTPUT_TPM`). Yeni bir özetten ya da sorudan sonra bir dakika bekleyin; erken sorulan soruda arayüz beklemenizi söyler ve **Tekrar dene** düğmesini gösterir. Hazırlanmış özet saklanır, yeniden açmak beklemez.
+Sunucu, modele dakikada yaklaşık üç yanıt yazdırır (`GROQ_OUTPUT_TPM=2000`), bu yüzden özet hazırlandıktan hemen sonra soru sorulabilir. Bir dakikada bundan fazla istek gelirse arayüz beklemenizi söyler ve **Tekrar dene** düğmesini gösterir. Hazırlanmış özet saklanır, yeniden açmak beklemez. Groq bu model için günlük istek sınırı da uygular (100 istek); deneme yaparken bu hakkı harcamamak için `GROQ_API_KEY` boş bırakılabilir.
 
 Demo hesabı olmadan da ana sayfa üzerinden **Demo** gazetesi okunabilir. Uygulamanın kişisel gazete, arşiv ve kaynak doğrulama akışları `/api/v1` altında bulunur. Swagger'ın **Try it out** özelliği, aynı tarayıcıda girişle oluşan oturum çerezini kullanır.
 
