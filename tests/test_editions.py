@@ -1,8 +1,24 @@
+from datetime import datetime, timezone
+
+from app.services.import_news import import_articles
+
+
 def test_refresh_without_changes_keeps_the_version(login):
     client = login()
     first = client.get("editions/today").json()
     again = client.post("editions/today")
     assert (again.status_code, again.json()["id"], again.json()["changed"]) == (200, first["id"], False)
+
+
+def test_categories_outside_the_interests_have_stories(login):
+    now = datetime.now(timezone.utc)
+    import_articles([
+        {"title": f"{category} haberi {number}", "url": f"https://example.test/{category}/{number}", "source": "Kaynak",
+         "published_at": now, "description": "", "image_url": None, "category": category}
+        for category, count in (("teknoloji", 30), ("ekonomi", 12), ("spor", 2)) for number in range(count)])
+    stories = [story["category"] for story in login().post("editions/today").json()["stories"]]
+    assert set(stories[:24]) == {"teknoloji"}  # The front page still belongs to the reader's interests.
+    assert (stories.count("ekonomi"), stories.count("spor")) == (9, 2)
 
 
 def test_other_readers_edition_is_hidden(login):

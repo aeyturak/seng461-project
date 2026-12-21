@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -5,6 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.models import Article, Edition, EditionStory, Interaction, User
+
+FRONT_PAGE = 24  # The reader's top stories; newspaper.js shows this many on the front page.
+PER_CATEGORY = 9  # Every category page gets at least this many stories, if there are enough.
 
 
 def story_snapshot(event, articles, preferred=None):
@@ -66,7 +70,15 @@ def make_edition(db, user, day, force=False):
 
     visible = [group for event_id, group in groups.items() if event_id not in hidden_events]
     live = [group for group in visible if not group[0].event.demo]
-    ranked = sorted(live or visible, key=rank, reverse=True)[:24]
+    by_rank = sorted(live or visible, key=rank, reverse=True)
+    ranked = by_rank[:FRONT_PAGE]
+    counts = Counter(group[0].event.category for group in ranked)
+    # The top stories are mostly the reader's interests, so fill the other category pages with their best stories.
+    for group in by_rank[FRONT_PAGE:]:
+        category = group[0].event.category
+        if counts[category] < PER_CATEGORY:
+            counts[category] += 1
+            ranked.append(group)
     event_ids = [group[0].event_id for group in ranked]
     earlier_articles = db.scalars(select(Article).where(
         Article.event_id.in_(event_ids), Article.published_at < start,

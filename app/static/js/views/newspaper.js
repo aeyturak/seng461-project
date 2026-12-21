@@ -12,6 +12,10 @@ import {categories, user} from '../session.js';
 import {toast} from '../toast.js';
 import {article, figure, publishers, storyActions, storyMeta, storyTitle, tint} from './cards.js';
 
+// The first stories of an edition are the reader's front page (FRONT_PAGE in app/editions.py). The stories after them
+// are only for the category pages.
+const frontPage = 24;
+
 // Makes a new version of today's edition. The answer is the current version when no story has changed.
 function newVersion(edition) {
   const tools = node('div', null, 'actions');
@@ -62,11 +66,10 @@ export function newspaper(edition, category, current) {
 }
 
 function page(edition, category, current) {
-  const visible = edition.stories.filter((story) => !story.hidden);
   if (category) {
     const section = tint(node('section', null, 'section'), category);
     const grid = node('div', null, 'story-grid');
-    const stories = visible.filter((story) => story.category === category);
+    const stories = edition.stories.filter((story) => story.category === category && !story.hidden);
     section.append(node('h2', categories[category]), grid);
     if (!stories.length) {
       const hidden = edition.stories.some((story) => story.category === category);
@@ -77,7 +80,7 @@ function page(edition, category, current) {
     stories.forEach((story) => grid.append(article(story, edition, {badge: false})));
     return section;
   }
-  const [leadStory, ...others] = visible;
+  const [leadStory, ...others] = edition.stories.slice(0, frontPage).filter((story) => !story.hidden);
   if (!leadStory) return emptyEdition(edition, current);
   const layout = node('div');
   const front = node('div', null, 'front');
