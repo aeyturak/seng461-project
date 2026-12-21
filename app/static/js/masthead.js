@@ -51,7 +51,9 @@ export function masthead(route, category, editionId) {
         toast(error.message, {error: true});
       }
     });
-    account.append(logout);
+    const email = node('span', user.email, 'account-email');
+    email.title = user.email;
+    account.append(email, logout);
   }
   menu.replaceChildren();
   for (const [slug, label] of Object.entries({'': 'Ön Sayfa', ...categories})) {

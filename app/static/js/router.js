@@ -76,6 +76,10 @@ export async function render() {
   try {
     await open();
     if (current !== revision) return;
+    if (user && ['giris', 'kayit'].includes(route)) {
+      location.replace('#gazete');  // Not navigate(): Back would land on the form again.
+      return;
+    }
     const known = exists(route, first, second);
     const editionId = !known ? null : route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
     if (known && ['', 'gazete', 'sayi', 'kategori'].includes(route)) hideChat();
@@ -88,7 +92,7 @@ export async function render() {
     else if (route === 'sifremi-unuttum') view = resetRequestView();
     else if (route === 'sifre-yenile') view = resetConfirmView(first);
     else if (!user && (editionId || ['tercihler', 'arsiv', 'kaydedilenler', 'kayitli-haber'].includes(route))) {
-      view = authView(false);
+      view = authView(false, 'Bu sayfa hesabınıza özel. Görmek için giriş yapın.');
     } else if (route === 'tercihler') view = preferencesView(await api('/preferences'));
     else if (route === 'arsiv') view = archiveView(await api('/editions'));
     else if (route === 'kaydedilenler') view = savedView(await api('/saved'));
