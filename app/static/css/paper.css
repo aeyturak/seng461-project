@@ -149,7 +149,7 @@ p { max-width: var(--measure); }
 figure { margin-top: var(--space-6); }
 figure img { display: block; width: 100%; height: auto; aspect-ratio: 2.25; object-fit: cover; background: var(--color-shade-deep); filter: var(--image-filter, none); }
 figcaption { color: var(--color-muted); font-size: var(--text-xs); }
-figcaption a, .citations a { display: inline-flex; align-items: center; min-height: var(--tap-target); margin-inline: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding-inline: var(--space-2); }
+figcaption a, .citations a, .status a { display: inline-flex; align-items: center; min-height: var(--tap-target); margin-inline: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding-inline: var(--space-2); }
 .brief { border-top: 3px solid var(--color-accent); border-bottom: 1px solid var(--color-rule); padding: var(--space-3) 0 var(--space-5); margin-bottom: var(--space-6); }
 .brief-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .brief-body ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--brief-column)), 1fr)); gap: var(--space-2) var(--space-6); font-size: var(--text-md); line-height: var(--leading-snug); }
@@ -189,6 +189,18 @@ body > .document { width: min(100% - 2 * var(--page-gutter), var(--document-widt
 .stack { display: grid; gap: var(--space-3); max-width: var(--form-width); margin-top: var(--space-5); }
 label { display: block; font-size: var(--text-md); font-weight: 650; }
 input:not([type=checkbox], [type=radio]) { width: 100%; font: var(--text-base) var(--font-sans); background: var(--color-field); color: var(--color-ink); border: 1px solid var(--color-field-border); min-height: var(--tap-target); padding: var(--space-2); }
+input[aria-invalid=true] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.hint { color: var(--color-muted); font: var(--text-sm)/var(--leading-snug) var(--font-sans); }
+.field { display: grid; }
+.field > label { margin-bottom: var(--space-1); }
+.field > .hint { margin-bottom: var(--space-1); }
+.field > .status:empty { margin: 0; }
+/* The show/hide button lies over the end of the password input, which keeps that room free. */
+.password { display: grid; }
+.password > * { grid-area: 1 / 1; }
+.password input { padding-right: calc(var(--space-9) + var(--space-6)); }
+.password input::-ms-reveal { display: none; }
+.password button { justify-self: end; padding-inline: var(--space-3); font: 650 var(--text-sm) var(--font-sans); }
 fieldset { border: 1px solid var(--color-rule); margin: 0; padding: var(--space-3); }
 .checks { display: grid; }
 .checks label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-target); }
@@ -199,7 +211,7 @@ button, .button { cursor: pointer; background: var(--color-accent-fill); color: 
 button:disabled { opacity: .65; cursor: default; }
 button[aria-busy=true] { cursor: progress; }
 .link-button { color: var(--color-ink); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: underline; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-top: var(--space-4); }
 .actions a { display: inline-flex; align-items: center; min-height: var(--tap-target); }
 .entries { list-style: none; padding: 0; }
 .entries li { border-top: 1px solid var(--color-rule); padding: var(--space-3) 0; }
