@@ -267,11 +267,8 @@ button[aria-busy=true] { cursor: progress; }
 .bone.photo { height: auto; aspect-ratio: 2.25; }
 @keyframes pulse { to { opacity: .5; } }
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton { animation: pulse 1s ease-in-out infinite alternate; }
+  .skeleton, .waiting { animation: pulse 1s ease-in-out infinite alternate; }
 }
-.answer { margin-top: var(--space-3); }
-.answer ul { padding-left: var(--space-5); }
-.answer li + li { margin-top: var(--space-1); }
 /* An AI answer (answer.js), in the chat and in the briefing: the headline of the story behind an item, and its
    publishers as chips. The border of a chip is drawn inside the link, which is as high as a tap target. The target
    of the headline reaches up over the text of the item. */
@@ -356,12 +353,24 @@ html:has(#edition-chat:modal) { overflow: hidden; }
 #chat-edition, #chat-status { font: var(--text-xs)/var(--leading-snug) var(--font-sans); color: var(--color-muted); }
 #chat-edition { margin-top: var(--space-1); }
 #chat-close { flex: none; font-size: var(--text-lg); line-height: var(--leading-tight); }
-.chat-body { flex: 1; overflow: auto; overscroll-behavior: contain; min-height: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-md); }
-#chat-log > div { margin-top: var(--space-3); padding: var(--space-2) var(--space-3); border-left: 2px solid var(--color-rule); }
-#chat-log .chat-user { margin-left: var(--space-5); background: var(--color-shade); border-color: var(--color-accent); }
-#chat-log .answer { margin-top: var(--space-1); }
-#chat-log .answer ul { margin: var(--space-1) 0 0; }
+.chat-body { position: relative; flex: 1; overflow: auto; overscroll-behavior: contain; min-height: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-md); }
+.exchange { display: grid; gap: var(--space-2); padding-top: var(--space-3); }
+.bubble { padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--color-rule); border-radius: var(--radius-sm); }
+.bubble-ai { background: var(--color-field); }
+.bubble-reader { justify-self: end; max-width: 85%; background: var(--color-shade); border-color: var(--color-accent); }
+.bubble-name { color: var(--color-accent); font: 700 var(--text-xs)/var(--leading-snug) var(--font-sans); }
+.exchange .answer > button { margin-top: var(--space-2); }
+.exchange .answer ul { list-style: none; margin: 0; padding: 0; }
+.exchange .answer li { padding-top: var(--space-1); }
+.exchange .answer li + li { margin-top: var(--space-1); border-top: 1px solid var(--color-rule); padding-top: var(--space-2); }
+.suggestions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.suggestions[hidden] { display: none; }
+.suggestions button { background: var(--color-field); color: var(--color-ink); border-color: var(--color-field-border); text-align: left; }
 #chat-form { border-top: 1px solid var(--color-rule); padding: var(--space-3) var(--space-4); }
+.chat-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+#chat-limit { color: var(--color-muted); font: var(--text-xs) var(--font-sans); }
+#chat-count.over { color: var(--color-accent); font-weight: 800; }
+#chat-error:empty { margin: 0; }
 .chat-input { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
 .chat-input input { min-width: 0; }
 .chat-input button { flex: none; }
@@ -371,6 +380,7 @@ html:has(#edition-chat:modal) { overflow: hidden; }
   a:not(.button):hover, .story-action:hover, .link-button:hover, .theme-options label:not(:has(:checked)):hover, .chips label:not(:has(:checked)):hover { color: var(--color-accent); }
   button:hover, .button:hover, #chat-toggle:hover .chat-icon::after { background: var(--color-accent-fill-hover); }
   .story-action:hover, .link-button:hover { background: transparent; }
+  .suggestions button:hover { background: var(--color-shade); color: var(--color-accent); }
 }
 
 @media (min-width: 640px) {

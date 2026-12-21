@@ -71,14 +71,19 @@
     <div class="chat-body">
       <p id="chat-status" role="status"></p>
       <div id="chat-log" role="log" aria-label="Sohbet mesajları"></div>
+      <div id="chat-suggestions" class="suggestions" role="group" aria-label="Hazır sorular"></div>
     </div>
-    <form id="chat-form" hidden>
-      <label for="chat-question">Bu sayı hakkında sor</label>
+    <form id="chat-form" novalidate hidden>
+      <div class="chat-label">
+        <label for="chat-question">Bu sayı hakkında soru</label>
+        <span id="chat-limit"><span id="chat-count">0/500</span><span class="visually-hidden"> karakter</span></span>
+      </div>
       <div class="chat-input">
-        <input id="chat-question" type="text" minlength="3" maxlength="500" required
+        <input id="chat-question" type="text" aria-describedby="chat-limit chat-error" enterkeyhint="send"
                placeholder="Bugünün gündeminde ne var?" autocomplete="off">
         <button type="submit">Gönder</button>
       </div>
+      <p id="chat-error" class="status" role="status"></p>
     </form>
   </dialog>
 </body>
