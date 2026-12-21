@@ -1,11 +1,11 @@
 // Front and category pages of an edition: lead story, short news, category sections, the new version button, and a
 // notice on an edition that is not the current one.
 
-import {api} from '../api.js';
 import {briefingPanel, setChatEdition} from '../chat.js';
 import {
   actionLink, documentView, editionName, emptyState, link, node, setStatus, status, today, whileBusy
 } from '../dom.js';
+import {refreshToday} from '../editions.js';
 import {labelEdition} from '../masthead.js';
 import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
@@ -25,7 +25,7 @@ function newVersion(edition) {
   button.onclick = () => whileBusy(button, async () => {
     setStatus(feedback, '');
     try {
-      const next = await api('/editions/today', {method: 'POST'});
+      const next = await refreshToday();
       if (!next.changed) setStatus(feedback, 'Son sürümden beri değişen haber yok.');
       if (button.isConnected && next.id !== edition.id) navigate('#sayi/' + next.id);
       if (next.changed) toast('Yeni sürüm oluşturuldu.');
@@ -61,7 +61,8 @@ export function newspaper(edition, category, current) {
   setChatEdition(edition);
   labelEdition(edition);
   const view = page(edition, category, current);
-  if (!current) view.prepend(oldNotice(edition, category));
+  // Below the heading: that one gets the focus, and a screen reader reads on from there.
+  if (!current) view.querySelector('h1').after(oldNotice(edition, category));
   return view;
 }
 
@@ -70,14 +71,14 @@ function page(edition, category, current) {
     const section = tint(node('section', null, 'section'), category);
     const grid = node('div', null, 'story-grid');
     const stories = edition.stories.filter((story) => story.category === category && !story.hidden);
-    section.append(node('h2', categories[category]), grid);
+    section.append(node('h1', categories[category]), grid);
     if (!stories.length) {
       const hidden = edition.stories.some((story) => story.category === category);
       grid.replaceWith(emptyState(
         hidden ? 'Bu kategorideki bütün haberleri gizlediniz.' : 'Bu sayıda bu kategoriden haber yok.',
         actionLink('Ön sayfaya dön', edition.id ? '#sayi/' + edition.id : '#gazete')));
     }
-    stories.forEach((story) => grid.append(article(story, edition, {badge: false})));
+    stories.forEach((story) => grid.append(article(story, edition, {badge: false, heading: 'h2'})));
     return section;
   }
   const [leadStory, ...others] = edition.stories.slice(0, frontPage).filter((story) => !story.hidden);
@@ -85,7 +86,7 @@ function page(edition, category, current) {
   const layout = node('div');
   const front = node('div', null, 'front');
   const lead = node('article', null, 'lead');
-  lead.append(storyMeta(leadStory, {card: lead, note: 'Manşet'}), storyTitle(leadStory, edition, 'h1'),
+  lead.append(storyMeta(leadStory, {card: lead, note: 'Manşet'}), storyTitle(leadStory, edition, 'h2'),
     node('p', leadStory.summary, 'dek'), publishers(leadStory));
   if (user && edition.id) lead.append(storyActions(leadStory, lead));
   lead.append(figure(leadStory, false) ?? '');
@@ -96,7 +97,8 @@ function page(edition, category, current) {
   if (!others.length) briefs.append(node('p', 'Bu sayıda başka haber yok.'));
   aside.append(briefs);
   front.append(lead, aside);
-  layout.append(briefingPanel(edition), front);
+  // The masthead already shows the date, so only screen readers get this heading. It comes before the briefing.
+  layout.append(node('h1', 'Ön Sayfa · ' + editionName(edition), 'visually-hidden'), briefingPanel(edition), front);
   // The short news are not repeated below. The order comes from the edition: the reader's interests first.
   const rest = others.slice(3);
   const sections = node('div', null, 'sections');

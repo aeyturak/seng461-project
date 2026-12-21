@@ -2,8 +2,9 @@
 
 import {api, ApiError} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
-import {content, editionName, today} from './dom.js';
-import {labelEdition, masthead} from './masthead.js';
+import {content, editionName} from './dom.js';
+import {isCurrent, loadDemoStory, loadEdition, loadEditions, loadToday} from './editions.js';
+import {labelEdition, markCurrent, masthead} from './masthead.js';
 import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
 import {markRead} from './read.js';
 import {categories, setCategories, setUser, user} from './session.js';
@@ -54,7 +55,7 @@ function show(view, title) {
   content.removeAttribute('aria-busy');
   pageStatus.textContent = '';
   const left = finishLoading();
-  const heading = content.querySelector('h1, h2') ?? content;
+  const heading = content.querySelector('h1');
   document.title = (title ?? heading.textContent) + ' — MyDaily AI';
   if (shown) {
     const followed = left && [...content.querySelectorAll('a')].find((anchor) => anchor.hash === left);
@@ -87,9 +88,10 @@ export async function render() {
     const editionId = !known ? null : route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
     if (known && ['', 'gazete', 'sayi', 'kategori'].includes(route)) hideChat();
     else setChatEdition(null);
-    masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
+    const page = route ? location.hash : '#gazete';
+    masthead(page, editionId);
     labelEdition(null);
-    if (known && !authRoutes.includes(route)) setReturnRoute(route ? location.hash : '#gazete');
+    if (known && !authRoutes.includes(route)) setReturnRoute(page);
     if (!known) view = notFoundView();
     else if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
     else if (route === 'sifremi-unuttum') view = resetRequestView();
@@ -97,26 +99,36 @@ export async function render() {
     else if (!user && (editionId || ['tercihler', 'arsiv', 'kaydedilenler', 'kayitli-haber'].includes(route))) {
       view = authView(false, 'Bu sayfa hesabınıza özel. Görmek için giriş yapın.');
     } else if (route === 'tercihler') view = preferencesView(await api('/preferences'));
-    else if (route === 'arsiv') view = archiveView(await api('/editions'));
+    else if (route === 'arsiv') view = archiveView(await loadEditions());
     else if (route === 'kaydedilenler') view = savedView(await api('/saved'));
-    else if (route === 'haber' || route === 'demo-haber' || route === 'kayitli-haber') {
+    else if (route === 'demo-haber' || route === 'kayitli-haber') {
       // Shared demo addresses open without an account. The answer for a reader also says what they saved and liked.
-      const path = route === 'haber' ? '/editions/' + first + '/stories/' + second :
-        (route === 'demo-haber' && !user ? '/demo/stories/' : '/stories/') + first;
-      const [story, editions] = await Promise.all([api(path), editionId ? api('/editions') : []]);
+      const story = await (user ? api('/stories/' + first) : loadDemoStory(first));
       if (current !== revision) return;
-      labelEdition({...editions.find(({id}) => id === Number(editionId)), demo: story.demo});
-      view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber');
+      const fromSaved = route === 'kayitli-haber' && story.saved;  // Not for a reader who got the address from another.
+      labelEdition({demo: story.demo});
+      markCurrent('true', '#kategori/' + story.category, fromSaved && '#kaydedilenler');
+      view = storyView(story, fromSaved ? '#kaydedilenler' : '#gazete');
       markRead(story);
     } else {
-      // An address with an edition in it may lead to an old one. The newest is the first of the list.
-      const [edition, [newest] = []] = await Promise.all(editionId ? [api('/editions/' + editionId), api('/editions')] :
-        [api(user ? '/editions/today' : '/demo')]);
+      // An address with an edition in it may lead to an old one, which belongs to the archive.
+      const edition = await (editionId ? loadEdition(editionId) : loadToday());
+      const latest = !editionId || await isCurrent(edition);
       if (current !== revision) return;
-      view = newspaper(edition, route === 'kategori' ? first : null,
-        !newest || newest.id === edition.id && edition.date === today());
-      title = route === 'kategori' ? categories[first] :
-        route === 'sayi' ? editionName(edition) : 'Ön Sayfa';
+      markCurrent('true', latest ? '#gazete' : '#arsiv');
+      if (route === 'haber') {
+        // The same object as on the front page, so a story saved here is a saved one there too.
+        const story = edition.stories.find(({id}) => id === Number(second));
+        if (!story) throw new ApiError('Haber bu sayıda bulunamadı.', 404);
+        labelEdition({...edition, demo: story.demo});
+        markCurrent('true', '#kategori/' + story.category + '/' + editionId);
+        view = storyView(story, '#sayi/' + editionId);
+        markRead(story);
+      } else {
+        view = newspaper(edition, route === 'kategori' ? first : null, latest);
+        title = route === 'kategori' ? categories[first] :
+          route === 'sayi' ? editionName(edition) : 'Ön Sayfa';
+      }
     }
   } catch (error) {
     if (current !== revision) return;

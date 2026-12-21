@@ -56,6 +56,9 @@ function fitChat() {
 
 function closeChat(restoreFocus = true) {
   if (!chatDialog.open) return;
+  // The side panel covers a part of the page. A reader who has moved on to a link under it stays there.
+  const focused = document.activeElement;
+  if (focused !== document.body && !chatDialog.contains(focused)) restoreFocus = false;
   chatContext.scroll = chatBody.scrollTop;
   chatDialog.close();
   chatToggle.setAttribute('aria-expanded', 'false');
