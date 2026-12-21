@@ -88,7 +88,7 @@ createdb mydaily_test
 pytest
 ```
 
-Testler, adı `test` ile biten ayrı bir veritabanı ister ve tablolarını boşaltır. Farklı bir bağlantı için `TEST_DATABASE_URL` kullanın. Yapay zekâ cevapları testlerde taklit edilir. GitHub Actions her PR'da aynı testleri çalıştırır (`.github/workflows/tests.yml`).
+Testler, adı `test` ile biten ayrı bir veritabanı ister ve tablolarını boşaltır. Farklı bir bağlantı için `TEST_DATABASE_URL` kullanın. Yapay zekâ cevapları testlerde taklit edilir.
 
 ## Giderilen sorunlar (20 Aralık 2026)
 
@@ -100,7 +100,7 @@ Testler, adı `test` ile biten ayrı bir veritabanı ister ve tablolarını boş
 | Geçersiz kayıtta şifre hata cevabında dönüyordu | Türkçe, alan bazlı hata cevabı. |
 | Giriş ve yapay zekâ için deneme sınırı yoktu | Veritabanında tutulan sınırlar. |
 | Haberler yalnızca elle çekiliyordu | `NEWS_IMPORT_MINUTES` ile otomatik çekme. |
-| Otomatik test yoktu | `pytest` testleri ve GitHub Actions. |
+| Otomatik test yoktu | `pytest` testleri. |
 | İçerik aynıyken yeni sürüm oluşuyordu | Değişiklik yoksa mevcut sürüm korunuyor. |
 | Canlı haberlerde görsel yoktu | Yayıncı adıyla RSS görseli. |
 | Şifre sıfırlama yoktu | E-posta bağlantısıyla sıfırlama. |
