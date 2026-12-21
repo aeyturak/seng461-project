@@ -28,42 +28,43 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (SENG461 student project news reader)"}
 TIMEOUT = 10  # saniye, cevap vermeyen site tum isi durdurmasin
 
 # Haber kaynaklari (hepsi 12.12.2026'da denendi, calisiyor)
+# "name": okurun gordugu yayinci adi, veritabaninda da bu adla tutuluyor. Degistirirken migration da gerekir.
 # "category": tek konulu sitelerin kategorisi. Linkte kategori yazmiyorsa bu kullanilir.
 # "local_time": site Turkiye saatini "GMT" diye yaziyor, saati Turkiye saati olarak okuyoruz.
 RSS_SOURCES = [
     # Gundem
-    {"name": "Anadolu Ajansi", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
+    {"name": "Anadolu Ajansı", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
     {"name": "TRT Haber", "url": "https://www.trthaber.com/manset_articles.rss"},
     {"name": "NTV", "url": "https://www.ntv.com.tr/gundem.rss"},
-    {"name": "Hurriyet", "url": "https://www.hurriyet.com.tr/rss/anasayfa"},
-    {"name": "Haberturk", "url": "https://www.haberturk.com/rss"},
-    {"name": "Sozcu", "url": "https://www.sozcu.com.tr/rss/tum-haberler.xml"},
+    {"name": "Hürriyet", "url": "https://www.hurriyet.com.tr/rss/anasayfa"},
+    {"name": "Habertürk", "url": "https://www.haberturk.com/rss"},
+    {"name": "Sözcü", "url": "https://www.sozcu.com.tr/rss/tum-haberler.xml"},
     {"name": "Cumhuriyet", "url": "https://www.cumhuriyet.com.tr/rss/son_dakika.xml"},
     {"name": "Sabah", "url": "https://www.sabah.com.tr/rss/anasayfa.xml"},
     {"name": "Milliyet", "url": "https://www.milliyet.com.tr/rss/rssnew/sondakikarss.xml"},
-    {"name": "CNN Turk", "url": "https://www.cnnturk.com/feed/rss/all/news", "local_time": True},
+    {"name": "CNN Türk", "url": "https://www.cnnturk.com/feed/rss/all/news", "local_time": True},
     # Dunya
-    {"name": "BBC Turkce", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
-    {"name": "Euronews Turkce", "url": "https://tr.euronews.com/rss", "category": "dunya"},
-    {"name": "DW Turkce", "url": "https://rss.dw.com/rdf/rss-tur-all"},
+    {"name": "BBC Türkçe", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
+    {"name": "Euronews Türkçe", "url": "https://tr.euronews.com/rss", "category": "dunya"},
+    {"name": "DW Türkçe", "url": "https://rss.dw.com/rdf/rss-tur-all"},
     # Ekonomi
     {"name": "Bloomberg HT", "url": "https://www.bloomberght.com/rss", "category": "ekonomi"},
-    {"name": "Dunya", "url": "https://www.dunya.com/rss", "category": "ekonomi"},
+    {"name": "Dünya", "url": "https://www.dunya.com/rss", "category": "ekonomi"},
     # Spor
     {"name": "TRT Haber Spor", "url": "https://www.trthaber.com/spor_articles.rss", "category": "spor"},
     # Saglik
-    {"name": "NTV Saglik", "url": "https://www.ntv.com.tr/saglik.rss", "category": "saglik"},
+    {"name": "NTV Sağlık", "url": "https://www.ntv.com.tr/saglik.rss", "category": "saglik"},
     # Bilim
-    {"name": "Evrim Agaci", "url": "https://evrimagaci.org/rss.xml", "category": "bilim"},
+    {"name": "Evrim Ağacı", "url": "https://evrimagaci.org/rss.xml", "category": "bilim"},
     {"name": "Arkeofili", "url": "https://arkeofili.com/feed/", "category": "bilim"},
     # Kultur-Sanat
     {"name": "TRT Haber", "url": "https://www.trthaber.com/kultur_sanat_articles.rss", "category": "kultur-sanat"},
-    {"name": "Anadolu Ajansi", "url": "https://www.aa.com.tr/tr/rss/default?cat=kultur", "category": "kultur-sanat"},
+    {"name": "Anadolu Ajansı", "url": "https://www.aa.com.tr/tr/rss/default?cat=kultur", "category": "kultur-sanat"},
     {"name": "Cumhuriyet", "url": "https://www.cumhuriyet.com.tr/rss/kultur-sanat", "category": "kultur-sanat"},
     # Teknoloji
     {"name": "Webtekno", "url": "https://www.webtekno.com/rss.xml", "category": "teknoloji"},
     {"name": "ShiftDelete.Net", "url": "https://shiftdelete.net/feed", "category": "teknoloji"},
-    {"name": "DonanimHaber", "url": "https://www.donanimhaber.com/rss/tum/", "category": "teknoloji"},
+    {"name": "DonanımHaber", "url": "https://www.donanimhaber.com/rss/tum/", "category": "teknoloji"},
     {"name": "Webrazzi", "url": "https://webrazzi.com/feed", "category": "teknoloji"},
 ]
 
