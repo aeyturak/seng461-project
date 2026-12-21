@@ -7,7 +7,11 @@ import {figure, storyActions, storyMeta} from './cards.js';
 // `fallback` is where the link back leads when the page before is unknown.
 export function storyView(story, fallback) {
   const view = documentView(story.title);
-  view.prepend(storyMeta(story, {note: story.demo && 'Demo'}));
+  const meta = storyMeta(story, {note: story.demo && 'Demo'});
+  meta.id = 'story-meta';
+  // The heading gets the focus, so a screen reader would skip the line above it.
+  view.querySelector('h1').setAttribute('aria-describedby', meta.id);
+  view.prepend(meta);
   view.append(node('p', story.summary, 'dek'), figure(story) ?? '', node('h2', 'Yayıncılar ve kaynaklar'));
   const entries = node('ul', null, 'entries');
   for (const source of story.sources) {
