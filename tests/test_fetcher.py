@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from app.services import fetcher
@@ -48,3 +49,21 @@ def test_photo_in_image_tag_is_read(monkeypatch):
     monkeypatch.setattr(fetcher.requests, "get", lambda *args, **kwargs: response)
     articles = fetcher.fetch_rss({"name": "Deneme", "url": "https://site.example.test/rss"})
     assert [article["image_url"] for article in articles] == ["https://site.example.test/haber-1.jpg", None]
+
+
+# CNN Türk writes the Turkish time and calls it GMT: this story was published at 23:19 in Istanbul.
+TIME_FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Deneme</title>
+<item><title>Saatli haber</title><link>https://site.example.test/gundem/haber-1</link>
+<pubDate>Mon, 21 Dec 2026 23:19:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+def test_local_time_is_read_as_turkish_time(monkeypatch):
+    response = SimpleNamespace(content=TIME_FEED.encode(), raise_for_status=lambda: None)
+    monkeypatch.setattr(fetcher.requests, "get", lambda *args, **kwargs: response)
+    source = {"name": "Deneme", "url": "https://site.example.test/rss"}
+    [local] = fetcher.fetch_rss({**source, "local_time": True})
+    [normal] = fetcher.fetch_rss(source)
+    assert local["published_at"] == datetime(2026, 12, 21, 20, 19, tzinfo=timezone.utc)
+    assert normal["published_at"] == datetime(2026, 12, 21, 23, 19, tzinfo=timezone.utc)

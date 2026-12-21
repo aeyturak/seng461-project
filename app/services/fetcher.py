@@ -15,6 +15,7 @@ import sys
 from calendar import timegm
 from datetime import datetime, timezone
 from urllib.parse import unquote, urlsplit
+from zoneinfo import ZoneInfo
 
 import feedparser
 import requests
@@ -28,6 +29,7 @@ TIMEOUT = 10  # saniye, cevap vermeyen site tum isi durdurmasin
 
 # Haber kaynaklari (hepsi 12.12.2026'da denendi, calisiyor)
 # "category": tek konulu sitelerin kategorisi. Linkte kategori yazmiyorsa bu kullanilir.
+# "local_time": site Turkiye saatini "GMT" diye yaziyor, saati Turkiye saati olarak okuyoruz.
 RSS_SOURCES = [
     # Gundem
     {"name": "Anadolu Ajansi", "url": "https://www.aa.com.tr/tr/rss/default?cat=guncel"},
@@ -39,7 +41,7 @@ RSS_SOURCES = [
     {"name": "Cumhuriyet", "url": "https://www.cumhuriyet.com.tr/rss/son_dakika.xml"},
     {"name": "Sabah", "url": "https://www.sabah.com.tr/rss/anasayfa.xml"},
     {"name": "Milliyet", "url": "https://www.milliyet.com.tr/rss/rssnew/sondakikarss.xml"},
-    {"name": "CNN Turk", "url": "https://www.cnnturk.com/feed/rss/all/news"},
+    {"name": "CNN Turk", "url": "https://www.cnnturk.com/feed/rss/all/news", "local_time": True},
     # Dunya
     {"name": "BBC Turkce", "url": "https://feeds.bbci.co.uk/turkce/rss.xml"},
     {"name": "Euronews Turkce", "url": "https://tr.euronews.com/rss", "category": "dunya"},
@@ -95,6 +97,7 @@ NEWSDATA_CATEGORIES = {
     "entertainment": "kultur-sanat",
 }
 
+TURKEY = ZoneInfo("Europe/Istanbul")
 DESCRIPTION_LIMIT = 500  # haberin tamamini degil, sadece kisa aciklamasini tutuyoruz
 
 
@@ -108,10 +111,13 @@ def clean_html(text):
     return html.unescape(BeautifulSoup(text, "html.parser").get_text(" ", strip=True))
 
 
-def struct_to_datetime(struct):
-    """feedparser'in verdigi tarihi (UTC) datetime'a cevirir."""
+def struct_to_datetime(struct, local=False):
+    """feedparser'in verdigi tarihi (UTC) datetime'a cevirir.
+    local=True: sitenin yazdigi saat aslinda Turkiye saati (ornek: CNN Turk 21:00'i "18:00" degil "21:00 GMT" yaziyor)."""
     if not struct:
         return None
+    if local:
+        return datetime(*struct[:6], tzinfo=TURKEY).astimezone(timezone.utc)
     return datetime.fromtimestamp(timegm(struct), tz=timezone.utc)
 
 
@@ -187,7 +193,8 @@ def fetch_rss(source):
             url=entry.link,
             source=source["name"],
             # Bazi siteler (ornek: DW) tarihi "published" yerine "updated" alaninda gonderiyor
-            published_at=struct_to_datetime(entry.get("published_parsed") or entry.get("updated_parsed")),
+            published_at=struct_to_datetime(entry.get("published_parsed") or entry.get("updated_parsed"),
+                                            source.get("local_time")),
             description=shorten(clean_html(entry.get("summary"))),
             image_url=find_image(entry),
             # Once linke bakiyoruz, linkte yoksa kaynagin kendi kategorisi (o da yoksa None)
