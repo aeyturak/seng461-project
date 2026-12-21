@@ -35,7 +35,6 @@
   /* Type */
   --font-serif: Georgia, 'Times New Roman', serif;
   --font-sans: system-ui, sans-serif;
-  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 15px;
@@ -119,7 +118,7 @@ p { max-width: var(--measure); }
 .theme-options label:has(:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); z-index: 1; }
 .brand { display: block; text-align: center; font: 800 var(--text-brand)/var(--leading-display) var(--font-serif); letter-spacing: -.086em; text-decoration: none; margin-top: var(--space-1); padding-block: var(--space-1); }
 .brand span { color: var(--color-accent); letter-spacing: -.105em; }
-.imprint { text-align: center; text-transform: uppercase; font-size: var(--text-2xs); font-weight: 750; letter-spacing: .22em; padding-bottom: var(--space-2); }
+.imprint { text-align: center; text-transform: uppercase; font-size: var(--text-xs); font-weight: 750; letter-spacing: .22em; padding-bottom: var(--space-2); }
 /* The account and category menus: one row that scrolls sideways when it does not fit. It reaches the screen
    edges, so a cut-off item looks cut off; masthead.js adds .more-before and .more-after while items are
    hidden on that side, and that edge fades out. Black in the mask means "visible", it is not a colour. */
@@ -152,7 +151,7 @@ p { max-width: var(--measure); }
 #boot button { display: block; margin-top: var(--space-3); }
 .front { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 .lead, .side { min-width: 0; }
-.kicker, .meta { color: var(--color-accent); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.kicker, .meta { color: var(--color-accent); font-size: var(--text-xs); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .lead h2 { font-size: var(--text-headline); line-height: var(--leading-none); letter-spacing: -.055em; margin: var(--space-3) 0 var(--space-4); max-width: 19ch; }
 .dek { font-size: var(--text-dek); color: var(--color-ink-soft); line-height: var(--leading-snug); }
 figure { margin-top: var(--space-6); }
@@ -173,7 +172,7 @@ figcaption a, .status a, .notice a, .versions a { display: inline-flex; align-it
 .brief-body .brief-more { margin-top: 0; font: 650 var(--text-sm) var(--font-sans); }
 /* views/cards.js sets --category to one of the category colours. */
 .story-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--color-muted); font: 650 var(--text-xs)/var(--leading-snug) var(--font-sans); }
-.badge { border: 1px solid; padding-inline: var(--space-1); color: var(--category); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.badge { border: 1px solid; padding-inline: var(--space-1); color: var(--category); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .read .headline-link { color: var(--color-muted); }
 .publishers { margin-top: var(--space-2); color: var(--color-accent); font: 650 var(--text-xs)/var(--leading-snug) var(--font-sans); }
 .story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); }
@@ -303,7 +302,7 @@ p.limitation { margin-top: var(--space-3); border-left: 3px solid var(--color-ru
   width: 27px;
   border: 2px solid currentColor;
   border-radius: var(--radius-sm);
-  font-size: var(--text-2xs);
+  font-size: 11px;
   letter-spacing: 1px;
   line-height: 17px;
   text-align: center;
