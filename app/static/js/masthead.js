@@ -1,7 +1,7 @@
 // Masthead: account links, category menu, and the date and edition labels above the page.
 
 import {api} from './api.js';
-import {link, node, whileBusy} from './dom.js';
+import {dateText, link, node, today, whileBusy} from './dom.js';
 import {confirmLeave, navigate, setUnsaved} from './navigation.js';
 import {categories, setUser, user} from './session.js';
 import {toast} from './toast.js';
@@ -70,7 +70,9 @@ export function masthead(route, category, editionId) {
   showCurrent(menu);
 }
 
-export function setEditionLabels(date, edition) {
-  dateLabel.textContent = date;
-  editionLabel.textContent = edition;
+// The date and the line under the title. A page that belongs to no edition shows today's date.
+export function labelEdition(edition) {
+  dateLabel.textContent = dateText(edition?.date ?? today());
+  editionLabel.textContent = (edition?.demo ? 'Demo haberleri' : 'Kişisel gazeteniz') +
+    (edition?.version > 1 ? ' · ' + edition.version + '. sürüm' : '');
 }

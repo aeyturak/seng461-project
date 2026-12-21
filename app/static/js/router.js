@@ -2,8 +2,8 @@
 
 import {api, ApiError} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
-import {content, dateText} from './dom.js';
-import {masthead, setEditionLabels} from './masthead.js';
+import {content, editionName, today} from './dom.js';
+import {labelEdition, masthead} from './masthead.js';
 import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
 import {markRead} from './read.js';
 import {categories, setCategories, setUser, user} from './session.js';
@@ -88,7 +88,7 @@ export async function render() {
     if (known && ['', 'gazete', 'sayi', 'kategori'].includes(route)) hideChat();
     else setChatEdition(null);
     masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
-    setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
+    labelEdition(null);
     if (known && !authRoutes.includes(route)) setReturnRoute(route ? location.hash : '#gazete');
     if (!known) view = notFoundView();
     else if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
@@ -103,16 +103,20 @@ export async function render() {
       // Shared demo addresses open without an account. The answer for a reader also says what they saved and liked.
       const path = route === 'haber' ? '/editions/' + first + '/stories/' + second :
         (route === 'demo-haber' && !user ? '/demo/stories/' : '/stories/') + first;
-      const story = await api(path);
+      const [story, editions] = await Promise.all([api(path), editionId ? api('/editions') : []]);
       if (current !== revision) return;
+      labelEdition({...editions.find(({id}) => id === Number(editionId)), demo: story.demo});
       view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber');
       markRead(story);
     } else {
-      const edition = await api(editionId ? '/editions/' + editionId : user ? '/editions/today' : '/demo');
+      // An address with an edition in it may lead to an old one. The newest is the first of the list.
+      const [edition, [newest] = []] = await Promise.all(editionId ? [api('/editions/' + editionId), api('/editions')] :
+        [api(user ? '/editions/today' : '/demo')]);
       if (current !== revision) return;
-      view = newspaper(edition, route === 'kategori' ? first : null);
+      view = newspaper(edition, route === 'kategori' ? first : null,
+        !newest || newest.id === edition.id && edition.date === today());
       title = route === 'kategori' ? categories[first] :
-        route === 'sayi' ? dateText(edition.date) + ', Sayı ' + edition.version : 'Ön Sayfa';
+        route === 'sayi' ? editionName(edition) : 'Ön Sayfa';
     }
   } catch (error) {
     if (current !== revision) return;

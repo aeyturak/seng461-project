@@ -1,7 +1,7 @@
 // Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
 import {AI_TIMEOUT, api} from './api.js';
-import {dateText, link, node, renderSource, status} from './dom.js';
+import {editionName, link, node, renderSource, status} from './dom.js';
 import {user} from './session.js';
 
 const chatToggle = document.querySelector('#chat-toggle');
@@ -50,8 +50,7 @@ export function setChatEdition(edition) {
   }
   chatToggle.hidden = !edition;
   if (edition) {
-    chatEdition.textContent = (edition.demo ? 'Demo · ' : '') +
-      dateText(edition.date) + ' · Sürüm ' + edition.version;
+    chatEdition.textContent = (edition.demo ? 'Demo · ' : '') + editionName(edition);
   }
 }
 
