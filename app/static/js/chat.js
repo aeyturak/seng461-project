@@ -1,7 +1,7 @@
 // Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
-import {api} from './api.js';
-import {dateText, link, node, renderSource, status} from './dom.js';
+import {AI_TIMEOUT, api} from './api.js';
+import {editionName, link, node, renderSource, status} from './dom.js';
 import {user} from './session.js';
 
 const chatToggle = document.querySelector('#chat-toggle');
@@ -46,11 +46,11 @@ export function setChatEdition(edition) {
     chatStatus.replaceChildren();
     chatForm.hidden = true;
     chatSend.disabled = false;
+    chatSend.removeAttribute('aria-busy');
   }
   chatToggle.hidden = !edition;
   if (edition) {
-    chatEdition.textContent = (edition.demo ? 'Demo · ' : '') +
-      dateText(edition.date) + ' · Sürüm ' + edition.version;
+    chatEdition.textContent = (edition.demo ? 'Demo · ' : '') + editionName(edition);
   }
 }
 
@@ -130,6 +130,7 @@ async function sendChatQuestion(question) {
   if (!context?.ready || context.busy || question.length < 3) return;
   context.busy = true;
   chatSend.disabled = true;
+  chatSend.setAttribute('aria-busy', 'true');
   const entry = chatMessage('Sen', 'chat-user');
   entry.append(node('p', question));
   const reply = chatMessage('MyDaily AI');
@@ -138,7 +139,7 @@ async function sendChatQuestion(question) {
   reply.append(answer);
   try {
     const edition = context.edition;
-    const result = await api('/ai/ask', {method: 'POST', body: {
+    const result = await api('/ai/ask', {method: 'POST', timeout: AI_TIMEOUT, body: {
       edition_id: edition.id, version: edition.version, question
     }});
     answer.replaceChildren();
@@ -149,6 +150,7 @@ async function sendChatQuestion(question) {
     context.busy = false;
     if (context === chatContext) {
       chatSend.disabled = false;
+      chatSend.removeAttribute('aria-busy');
       const body = chatLog.parentElement;
       body.scrollTop = body.scrollHeight;
     }
@@ -183,7 +185,7 @@ const briefings = new Map();
 
 function loadBriefing(edition) {
   if (!briefings.has(edition.id)) {
-    const request = api('/editions/' + edition.id + '/briefing');
+    const request = api('/editions/' + edition.id + '/briefing', {timeout: AI_TIMEOUT});
     briefings.set(edition.id, request);
     request.catch(() => briefings.delete(edition.id));
   }
@@ -238,10 +240,12 @@ export function briefingPanel(edition) {
       renderAnswer(body, edition, result);
       shorten(body.querySelector('ul'));
     } catch (error) {
+      body.replaceChildren(status(error.message, true));
+      if (error.status === 429) return;  // The hourly limit: the message says how long to wait.
       const retry = node('button', 'Tekrar dene');
       retry.type = 'button';
       retry.onclick = load;
-      body.replaceChildren(status(error.message, true), retry);
+      body.append(retry);
     }
   };
   load();

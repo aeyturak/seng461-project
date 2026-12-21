@@ -1,67 +1,129 @@
 // Router: maps the location hash to a page view and renders it into <main>.
 
-import {api} from './api.js';
+import {api, ApiError} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
-import {content, status} from './dom.js';
-import {masthead, setEditionLabels} from './masthead.js';
-import {navigate} from './navigation.js';
-import {categories, setUser, user} from './session.js';
+import {content, editionName, today} from './dom.js';
+import {labelEdition, masthead} from './masthead.js';
+import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
+import {markRead} from './read.js';
+import {categories, setCategories, setUser, user} from './session.js';
 import {archiveView} from './views/archive.js';
 import {authView} from './views/auth.js';
 import {newspaper} from './views/newspaper.js';
 import {preferencesView} from './views/preferences.js';
+import {errorView, notFoundView} from './views/problem.js';
 import {resetConfirmView, resetRequestView} from './views/reset.js';
 import {savedView} from './views/saved.js';
+import {skeleton} from './views/skeleton.js';
 import {storyView} from './views/story.js';
 
+const authRoutes = ['giris', 'kayit', 'sifremi-unuttum', 'sifre-yenile'];
+const pageStatus = document.querySelector('#page-status');
+const plainRoutes = ['', 'gazete', 'tercihler', 'arsiv', 'kaydedilenler', ...authRoutes];
 let revision = 0;
+let opening = null;
+let shown = false;
+
+const isId = (part) => /^\d{1,9}$/.test(part);
+
+function exists(route, first, second) {
+  if (route === 'haber') return isId(first) && isId(second);
+  if (route === 'kategori') return Object.hasOwn(categories, first) && (!second || isId(second));
+  return plainRoutes.includes(route) || ['sayi', 'demo-haber', 'kayitli-haber'].includes(route) && isId(first);
+}
+
+// Categories and the session, once per visit. After a failure the next render asks for both again.
+function open() {
+  opening ??= Promise.all([api('/categories'), api('/preferences').catch((error) => {
+    if (error.status === 401) return null;
+    throw error;
+  })]).then(([labels, profile]) => {
+    setCategories(labels);
+    setUser(profile);
+  }).catch((error) => {
+    opening = null;
+    throw error;
+  });
+  return opening;
+}
+
+// The first page leaves the focus alone, so Tab starts at the top of the page. After that every new view gets it, on
+// its heading or, after going back, on the link that the reader had followed.
+function show(view, title) {
+  content.replaceChildren(view);
+  content.removeAttribute('aria-busy');
+  pageStatus.textContent = '';
+  const left = finishLoading();
+  const heading = content.querySelector('h1, h2') ?? content;
+  document.title = (title ?? heading.textContent) + ' — MyDaily AI';
+  if (shown) {
+    const followed = left && [...content.querySelectorAll('a')].find((anchor) => anchor.hash === left);
+    if (!followed) heading.tabIndex = -1;
+    (followed || heading).focus({preventScroll: true});
+  }
+  shown = true;
+}
 
 export async function render() {
+  let [route, first, second] = location.hash.slice(1).split('/');
+  if (route === 'content') {  // The skip link was used before main.js took it over.
+    if (revision) return;
+    route = '';
+  }
   const current = ++revision;
-  const [route, first, second] = location.hash.slice(1).split('/');
-  if (route === 'content') return;
-  if (!['', 'gazete', 'sayi', 'kategori'].includes(route)) setChatEdition(null);
-  else hideChat();
-  const editionId = route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
-  masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
-  setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
-  content.replaceChildren(status('Yükleniyor…'));
-  let view;
+  startLoading();
+  content.setAttribute('aria-busy', 'true');
+  pageStatus.textContent = 'Yükleniyor…';  // Outside <main>: screen readers may skip changes in a busy region.
+  content.replaceChildren(skeleton(route));
+  let view, title;
   try {
-    if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
+    await open();
+    if (current !== revision) return;
+    if (user && ['giris', 'kayit'].includes(route)) {
+      location.replace('#gazete');  // Not navigate(): Back would land on the form again.
+      return;
+    }
+    const known = exists(route, first, second);
+    const editionId = !known ? null : route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
+    if (known && ['', 'gazete', 'sayi', 'kategori'].includes(route)) hideChat();
+    else setChatEdition(null);
+    masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
+    labelEdition(null);
+    if (known && !authRoutes.includes(route)) setReturnRoute(route ? location.hash : '#gazete');
+    if (!known) view = notFoundView();
+    else if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
     else if (route === 'sifremi-unuttum') view = resetRequestView();
     else if (route === 'sifre-yenile') view = resetConfirmView(first);
     else if (!user && (editionId || ['tercihler', 'arsiv', 'kaydedilenler', 'kayitli-haber'].includes(route))) {
-      view = authView(false);
+      view = authView(false, 'Bu sayfa hesabınıza özel. Görmek için giriş yapın.');
     } else if (route === 'tercihler') view = preferencesView(await api('/preferences'));
     else if (route === 'arsiv') view = archiveView(await api('/editions'));
     else if (route === 'kaydedilenler') view = savedView(await api('/saved'));
     else if (route === 'haber' || route === 'demo-haber' || route === 'kayitli-haber') {
+      // Shared demo addresses open without an account. The answer for a reader also says what they saved and liked.
       const path = route === 'haber' ? '/editions/' + first + '/stories/' + second :
-        route === 'demo-haber' ? '/demo/stories/' + first : '/stories/' + first;
-      const story = await api(path);
+        (route === 'demo-haber' && !user ? '/demo/stories/' : '/stories/') + first;
+      const [story, editions] = await Promise.all([api(path), editionId ? api('/editions') : []]);
       if (current !== revision) return;
+      labelEdition({...editions.find(({id}) => id === Number(editionId)), demo: story.demo});
       view = storyView(story, route === 'haber' ? first : null, route === 'kayitli-haber');
-      if (user) api('/articles/' + story.article_id + '/interactions', {
-        method: 'POST', body: {action: 'read'}
-      }).catch(() => {});
+      markRead(story);
     } else {
-      const edition = await api(editionId ? '/editions/' + editionId : user ? '/editions/today' : '/demo');
+      // An address with an edition in it may lead to an old one. The newest is the first of the list.
+      const [edition, [newest] = []] = await Promise.all(editionId ? [api('/editions/' + editionId), api('/editions')] :
+        [api(user ? '/editions/today' : '/demo')]);
       if (current !== revision) return;
-      view = newspaper(edition, route === 'kategori' && Object.hasOwn(categories, first) ? first : null);
+      view = newspaper(edition, route === 'kategori' ? first : null,
+        !newest || newest.id === edition.id && edition.date === today());
+      title = route === 'kategori' ? categories[first] :
+        route === 'sayi' ? editionName(edition) : 'Ön Sayfa';
     }
   } catch (error) {
     if (current !== revision) return;
-    if (error.code === 401 && user) {
-      setUser(null);
-      navigate('#giris');
-      return;
-    }
+    if (error.status === 401) return;  // api.js has already sent the reader to the login page.
+    if (!(error instanceof ApiError)) console.error(error);
     setChatEdition(null);
-    view = status(error.message === 'Failed to fetch' ? 'Bağlantı kurulamadı. Tekrar deneyin.' : error.message, true);
+    view = error.status === 404 ? notFoundView(error.message) : errorView(error, render);
   }
-  if (current === revision) {
-    content.replaceChildren(view);
-    content.focus();
-  }
+  if (current === revision) show(view, title);
 }

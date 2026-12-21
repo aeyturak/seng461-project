@@ -1,9 +1,10 @@
 // Masthead: account links, category menu, and the date and edition labels above the page.
 
 import {api} from './api.js';
-import {content, link, node, status} from './dom.js';
-import {navigate} from './navigation.js';
+import {dateText, link, node, today, whileBusy} from './dom.js';
+import {confirmLeave, navigate, setUnsaved} from './navigation.js';
 import {categories, setUser, user} from './session.js';
+import {toast} from './toast.js';
 
 const dateLabel = document.querySelector('#paper-date');
 const editionLabel = document.querySelector('#edition-label');
@@ -40,16 +41,20 @@ export function masthead(route, category, editionId) {
   });
   if (user) {
     const logout = node('button', 'Çıkış', 'link-button');
-    logout.onclick = async () => {
+    logout.onclick = () => confirmLeave() && whileBusy(logout, async () => {
       try {
         await api('/auth/logout', {method: 'POST'});
+        setUnsaved(null);  // Already asked.
         setUser(null);
         navigate('#gazete');
+        toast('Çıkış yapıldı.');
       } catch (error) {
-        content.prepend(status(error.message, true));
+        toast(error.message, {error: true});
       }
-    };
-    account.append(logout);
+    });
+    const email = node('span', user.email, 'account-email');
+    email.title = user.email;
+    account.append(email, logout);
   }
   menu.replaceChildren();
   for (const [slug, label] of Object.entries({'': 'Ön Sayfa', ...categories})) {
@@ -65,7 +70,9 @@ export function masthead(route, category, editionId) {
   showCurrent(menu);
 }
 
-export function setEditionLabels(date, edition) {
-  dateLabel.textContent = date;
-  editionLabel.textContent = edition;
+// The date and the line under the title. A page that belongs to no edition shows today's date.
+export function labelEdition(edition) {
+  dateLabel.textContent = dateText(edition?.date ?? today());
+  editionLabel.textContent = (edition?.demo ? 'Demo haberleri' : 'Kişisel gazeteniz') +
+    (edition?.version > 1 ? ' · ' + edition.version + '. sürüm' : '');
 }
