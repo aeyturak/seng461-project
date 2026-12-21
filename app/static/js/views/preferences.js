@@ -4,8 +4,8 @@ import {api} from '../api.js';
 import {documentView, node} from '../dom.js';
 import {fieldForm} from '../fields.js';
 import {keywordField} from '../keywords.js';
-import {navigate} from '../navigation.js';
-import {categories, setUser} from '../session.js';
+import {navigate, setUnsaved} from '../navigation.js';
+import {categories, setUser, user} from '../session.js';
 import {toast} from '../toast.js';
 
 // The server accepts at most 8 interests. There are 8 categories, so the reader cannot go over it.
@@ -35,13 +35,18 @@ export function preferencesView(profile) {
   const view = documentView('İlgi Alanlarım');
   const interests = categoryChips(profile.interests);
   const keywords = keywordField(profile.keywords);
+  const state = () => JSON.stringify([interests.selected(), keywords.words, keywords.input.value.trim()]);
+  const saved = state();
   const form = fieldForm([interests, keywords], 'Kaydet ve gazeteyi aç', 'Kaydediliyor…', async () => {
     setUser(await api('/preferences', {
       method: 'PUT', body: {interests: interests.selected(), keywords: keywords.words}
     }));
+    setUnsaved(null);
     navigate('#gazete');
     toast('İlgi alanlarınız kaydedildi.');
   });
+  // After the session has ended nothing can be saved, so there is nothing to ask.
+  setUnsaved(() => user && state() !== saved);
   view.append(node('p', 'Seçtiğiniz kategoriler ve anahtar kelimelerle ilgili haberler gazetenizde öne çıkar. ' +
     'Seçim yapmazsanız haberler önem sırasına göre dizilir.'), form);
   return view;
