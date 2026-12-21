@@ -1,9 +1,13 @@
+import importlib.util
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import select, text
 
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.models import NewsEvent
+from app.services.fetcher import RSS_SOURCES
 from app.services.import_news import import_articles
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -73,3 +77,36 @@ def test_category_and_image():
     assert [events[key].category for key in ("Hat", "Fenerbahçe", "Pazar")] == ["kultur-sanat", "spor", "gundem"]
     assert (events["Hat"].image_url, events["Hat"].image_credit) == ("https://img.example.test/a.jpg", "Fotoğraf: Bir")
     assert events["Fenerbahçe"].image_url is None  # Only https images.
+
+
+def test_old_publisher_names_get_turkish_letters():
+    spec = importlib.util.spec_from_file_location("names", "migrations/versions/0003_publisher_names_in_turkish.py")
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    rss_names = {source["name"] for source in RSS_SOURCES}
+    assert set(migration.NAMES.values()) <= rss_names and rss_names.isdisjoint(migration.NAMES)
+
+    # A database from before 0003. NewsData.io had already stored "Hürriyet" with its own articles.
+    config = Config("alembic.ini")
+    command.downgrade(config, "0002")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO sources (id, name) VALUES (1, 'Hurriyet'), (2, 'Hürriyet'), (3, 'Dunya')"))
+            connection.execute(text("INSERT INTO news_events (id, key, title, category, demo, image_credit) "
+                                    "VALUES (1, 'olay', 'Olay', 'gundem', false, 'Fotoğraf: Dunya')"))
+            connection.execute(text(
+                "INSERT INTO articles (event_id, source_id, title, url, summary, category, importance, ai_generated) "
+                "VALUES (1, 1, 'A', 'https://site.example.test/1', '', 'gundem', 3, false), "
+                "(1, 2, 'B', 'https://site.example.test/2', '', 'gundem', 3, false), "
+                "(1, 3, 'C', 'https://site.example.test/3', '', 'gundem', 3, false)"))
+    finally:
+        command.upgrade(config, "head")
+
+    with engine.connect() as connection:
+        sources = connection.execute(text("SELECT name FROM sources ORDER BY name")).scalars().all()
+        articles = connection.execute(text(
+            "SELECT s.name FROM articles a JOIN sources s ON s.id = a.source_id ORDER BY a.url")).scalars().all()
+        credit = connection.execute(text("SELECT image_credit FROM news_events")).scalar()
+    assert sources == ["Dünya", "Hürriyet"]
+    assert articles == ["Hürriyet", "Hürriyet", "Dünya"]
+    assert credit == "Fotoğraf: Dünya"
