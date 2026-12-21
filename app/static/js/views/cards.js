@@ -8,8 +8,10 @@ import {categories, user} from '../session.js';
 import {share} from '../share.js';
 import {toast} from '../toast.js';
 
-// The photo of the demo stories, the only one whose content and licence are known here.
+// The photo of the demo stories, the only one whose content and licence are known here. It is served from a copy, so
+// the demo needs no other site.
 const demoPhoto = 'Turkey_Bosporus.jpg';
+const demoPhotoCopy = '/static/img/istanbul-bosporus.jpg';
 const demoPhotoPage = 'https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg';
 
 // The photo with its credit, or null if there is none or its address cannot be used. `lazy` for every photo but the
@@ -21,13 +23,13 @@ export function figure(story, lazy = true) {
   const known = src.href.endsWith(demoPhoto);
   const frame = node('figure');
   const image = node('img');
-  image.alt = known ? 'İstanbul Boğazı’nda kıyıya uzanan şehir manzarası' : '';  // The headline says the rest.
+  image.alt = known ? 'İstanbul Boğazı’nda asma köprü, kıyıda cami ve evler, önde bir yolcu teknesi' : '';  // The headline says the rest.
   image.referrerPolicy = 'no-referrer';
   // The 9:4 crop of paper.css, so the browser reserves the space before the photo arrives.
   image.width = 900;
   image.height = 400;
   if (lazy) image.loading = 'lazy';
-  image.src = src.href;
+  image.src = known ? demoPhotoCopy : src.href;
   // A deleted photo, or one that its publisher does not allow on other sites: show the story as one without a photo.
   image.addEventListener('error', () => frame.remove());
   frame.append(image);
