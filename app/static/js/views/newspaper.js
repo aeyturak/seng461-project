@@ -8,21 +8,24 @@ import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
 import {article, figure, publishers, storyActions, storyTitle} from './cards.js';
 
+// The first stories of an edition are the reader's front page (FRONT_PAGE in app/editions.py). The stories after them
+// are only for the category pages.
+const frontPage = 24;
+
 export function newspaper(edition, category) {
   setChatEdition(edition);
   setEditionLabels(dateText(edition.date), (edition.demo ? 'Demo · ' : '') + 'Sayı ' + edition.version +
     (edition.id ? ' · N° ' + edition.id : ''));
-  const visible = edition.stories.filter((story) => !story.hidden);
   if (category) {
     const section = node('section', null, 'section');
     const grid = node('div', null, 'story-grid');
-    const stories = visible.filter((story) => story.category === category);
+    const stories = edition.stories.filter((story) => story.category === category && !story.hidden);
     section.append(node('h2', categories[category]), grid);
     if (!stories.length) grid.append(node('p', 'Bu kategoride haber yok.'));
     stories.forEach((story) => grid.append(article(story, edition)));
     return section;
   }
-  const [leadStory, ...others] = visible;
+  const [leadStory, ...others] = edition.stories.slice(0, frontPage).filter((story) => !story.hidden);
   if (!leadStory) return node('p', 'Bu sayı için henüz haber yok.');
   const layout = node('div');
   const front = node('div', null, 'front');
