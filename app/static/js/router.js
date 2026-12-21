@@ -1,34 +1,84 @@
 // Router: maps the location hash to a page view and renders it into <main>.
 
-import {api} from './api.js';
+import {api, ApiError} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
-import {content, status} from './dom.js';
+import {content, dateText, status} from './dom.js';
 import {masthead, setEditionLabels} from './masthead.js';
-import {navigate} from './navigation.js';
-import {categories, setUser, user} from './session.js';
+import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
+import {categories, setCategories, setUser, user} from './session.js';
 import {archiveView} from './views/archive.js';
 import {authView} from './views/auth.js';
 import {newspaper} from './views/newspaper.js';
 import {preferencesView} from './views/preferences.js';
+import {errorView, notFoundView} from './views/problem.js';
 import {resetConfirmView, resetRequestView} from './views/reset.js';
 import {savedView} from './views/saved.js';
 import {storyView} from './views/story.js';
 
+const authRoutes = ['giris', 'kayit', 'sifremi-unuttum', 'sifre-yenile'];
+const plainRoutes = ['', 'gazete', 'tercihler', 'arsiv', 'kaydedilenler', ...authRoutes];
 let revision = 0;
+let opening = null;
+let shown = false;
+
+const isId = (part) => /^\d{1,9}$/.test(part);
+
+function exists(route, first, second) {
+  if (route === 'haber') return isId(first) && isId(second);
+  if (route === 'kategori') return Object.hasOwn(categories, first) && (!second || isId(second));
+  return plainRoutes.includes(route) || ['sayi', 'demo-haber', 'kayitli-haber'].includes(route) && isId(first);
+}
+
+// Categories and the session, once per visit. After a failure the next render asks for both again.
+function open() {
+  opening ??= Promise.all([api('/categories'), api('/preferences').catch((error) => {
+    if (error.status === 401) return null;
+    throw error;
+  })]).then(([labels, profile]) => {
+    setCategories(labels);
+    setUser(profile);
+  }).catch((error) => {
+    opening = null;
+    throw error;
+  });
+  return opening;
+}
+
+// The first page leaves the focus alone, so Tab starts at the top of the page. After that every new view gets it.
+function show(view, title) {
+  content.replaceChildren(view);
+  finishLoading();
+  const heading = content.querySelector('h1, h2') ?? content;
+  document.title = (title ?? heading.textContent) + ' — MyDaily AI';
+  if (shown) {
+    heading.tabIndex = -1;
+    heading.focus({preventScroll: true});
+  }
+  shown = true;
+}
 
 export async function render() {
+  let [route, first, second] = location.hash.slice(1).split('/');
+  if (route === 'content') {  // The skip link was used before main.js took it over.
+    if (revision) return;
+    route = '';
+  }
   const current = ++revision;
-  const [route, first, second] = location.hash.slice(1).split('/');
-  if (route === 'content') return;
-  if (!['', 'gazete', 'sayi', 'kategori'].includes(route)) setChatEdition(null);
-  else hideChat();
-  const editionId = route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
-  masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
-  setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
+  startLoading();
   content.replaceChildren(status('Yükleniyor…'));
-  let view;
+  let view, title;
   try {
-    if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
+    await open();
+    if (current !== revision) return;
+    const known = exists(route, first, second);
+    const editionId = !known ? null : route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
+    if (known && ['', 'gazete', 'sayi', 'kategori'].includes(route)) hideChat();
+    else setChatEdition(null);
+    masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
+    setEditionLabels('Günlük gazete', 'Kişisel gazeteniz');
+    if (known && !authRoutes.includes(route)) setReturnRoute(route ? location.hash : '#gazete');
+    if (!known) view = notFoundView();
+    else if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
     else if (route === 'sifremi-unuttum') view = resetRequestView();
     else if (route === 'sifre-yenile') view = resetConfirmView(first);
     else if (!user && (editionId || ['tercihler', 'arsiv', 'kaydedilenler', 'kayitli-haber'].includes(route))) {
@@ -48,20 +98,16 @@ export async function render() {
     } else {
       const edition = await api(editionId ? '/editions/' + editionId : user ? '/editions/today' : '/demo');
       if (current !== revision) return;
-      view = newspaper(edition, route === 'kategori' && Object.hasOwn(categories, first) ? first : null);
+      view = newspaper(edition, route === 'kategori' ? first : null);
+      title = route === 'kategori' ? categories[first] :
+        route === 'sayi' ? dateText(edition.date) + ', Sayı ' + edition.version : 'Ön Sayfa';
     }
   } catch (error) {
     if (current !== revision) return;
-    if (error.code === 401 && user) {
-      setUser(null);
-      navigate('#giris');
-      return;
-    }
+    if (error.status === 401) return;  // api.js has already sent the reader to the login page.
+    if (!(error instanceof ApiError)) console.error(error);
     setChatEdition(null);
-    view = status(error.message === 'Failed to fetch' ? 'Bağlantı kurulamadı. Tekrar deneyin.' : error.message, true);
+    view = error.status === 404 ? notFoundView(error.message) : errorView(error, render);
   }
-  if (current === revision) {
-    content.replaceChildren(view);
-    content.focus();
-  }
+  if (current === revision) show(view, title);
 }
