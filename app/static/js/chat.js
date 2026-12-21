@@ -46,6 +46,7 @@ export function setChatEdition(edition) {
     chatStatus.replaceChildren();
     chatForm.hidden = true;
     chatSend.disabled = false;
+    chatSend.removeAttribute('aria-busy');
   }
   chatToggle.hidden = !edition;
   if (edition) {
@@ -130,6 +131,7 @@ async function sendChatQuestion(question) {
   if (!context?.ready || context.busy || question.length < 3) return;
   context.busy = true;
   chatSend.disabled = true;
+  chatSend.setAttribute('aria-busy', 'true');
   const entry = chatMessage('Sen', 'chat-user');
   entry.append(node('p', question));
   const reply = chatMessage('MyDaily AI');
@@ -149,6 +151,7 @@ async function sendChatQuestion(question) {
     context.busy = false;
     if (context === chatContext) {
       chatSend.disabled = false;
+      chatSend.removeAttribute('aria-busy');
       const body = chatLog.parentElement;
       body.scrollTop = body.scrollHeight;
     }

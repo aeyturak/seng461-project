@@ -1,7 +1,7 @@
 // Login and registration form.
 
 import {api} from '../api.js';
-import {documentView, inputField, link, node, status} from '../dom.js';
+import {documentView, inputField, link, node, onSubmit, setStatus, status} from '../dom.js';
 import {navigate, returnRoute} from '../navigation.js';
 import {sessionEnded, setUser} from '../session.js';
 
@@ -29,20 +29,16 @@ export function authView(register) {
     view.append(node('p', 'Demo hesapları: teknoloji@example.test veya ekonomi@example.test'));
     view.append(node('p', 'Demo şifresi: DemoGazete2026!'));
   }
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    feedback.textContent = 'İşleniyor…';
+  onSubmit(form, button, async () => {
+    setStatus(feedback, 'İşleniyor…');
     try {
       setUser(await api('/auth/' + (register ? 'register' : 'login'), {
         method: 'POST', body: {email: email.value, password: password.value}
       }));
       navigate(register ? '#tercihler' : returnRoute);
     } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
-      button.disabled = false;
+      setStatus(feedback, error.message, true);
     }
-  };
+  });
   return view;
 }

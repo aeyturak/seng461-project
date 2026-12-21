@@ -1,9 +1,10 @@
 // Masthead: account links, category menu, and the date and edition labels above the page.
 
 import {api} from './api.js';
-import {content, link, node, status} from './dom.js';
+import {link, node, whileBusy} from './dom.js';
 import {navigate} from './navigation.js';
 import {categories, setUser, user} from './session.js';
+import {toast} from './toast.js';
 
 const dateLabel = document.querySelector('#paper-date');
 const editionLabel = document.querySelector('#edition-label');
@@ -40,15 +41,16 @@ export function masthead(route, category, editionId) {
   });
   if (user) {
     const logout = node('button', 'Çıkış', 'link-button');
-    logout.onclick = async () => {
+    logout.onclick = () => whileBusy(logout, async () => {
       try {
         await api('/auth/logout', {method: 'POST'});
         setUser(null);
         navigate('#gazete');
+        toast('Çıkış yapıldı.');
       } catch (error) {
-        content.prepend(status(error.message, true));
+        toast(error.message, {error: true});
       }
-    };
+    });
     account.append(logout);
   }
   menu.replaceChildren();

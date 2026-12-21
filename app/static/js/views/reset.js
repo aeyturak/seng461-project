@@ -1,7 +1,7 @@
 // Password reset: ask for a link by e-mail, then choose a new password with the token from that link.
 
 import {api} from '../api.js';
-import {documentView, inputField, link, node, status} from '../dom.js';
+import {documentView, inputField, link, node, onSubmit, setStatus, status} from '../dom.js';
 import {setUser} from '../session.js';
 
 function resetForm(title, field, label, send) {
@@ -11,18 +11,14 @@ function resetForm(title, field, label, send) {
   const feedback = status('');
   form.append(field, button, feedback);
   view.append(form, link('Giriş sayfasına dön', '#giris'));
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    feedback.textContent = 'İşleniyor…';
+  onSubmit(form, button, async () => {
+    setStatus(feedback, 'İşleniyor…');
     try {
       form.replaceChildren(status(await send()));
     } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
-      button.disabled = false;
+      setStatus(feedback, error.message, true);
     }
-  };
+  });
   return view;
 }
 

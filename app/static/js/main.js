@@ -3,11 +3,13 @@
 import {initChat} from './chat.js';
 import {content} from './dom.js';
 import {setRenderer} from './navigation.js';
+import {initOffline} from './offline.js';
 import {render} from './router.js';
 import {initTheme} from './theme.js';
 
 initTheme();
 initChat();
+initOffline();
 document.querySelector('.skip').addEventListener('click', (event) => {
   event.preventDefault();
   content.focus();

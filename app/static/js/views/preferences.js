@@ -1,9 +1,10 @@
 // Interests form: followed categories and keywords.
 
 import {api} from '../api.js';
-import {documentView, inputField, node, status} from '../dom.js';
+import {documentView, inputField, node, onSubmit, setStatus, status} from '../dom.js';
 import {navigate} from '../navigation.js';
 import {categories, setUser} from '../session.js';
+import {toast} from '../toast.js';
 
 export function preferencesView(profile) {
   const view = documentView('İlgi Alanlarım');
@@ -26,20 +27,18 @@ export function preferencesView(profile) {
   const feedback = status('');
   form.append(fieldset, field, button, feedback);
   view.append(form);
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    button.disabled = true;
+  onSubmit(form, button, async () => {
+    setStatus(feedback, '');
     try {
       setUser(await api('/preferences', {method: 'PUT', body: {
         interests: Array.from(choices.querySelectorAll(':checked'), (option) => option.value),
         keywords: words.value.split(',').map((word) => word.trim()).filter(Boolean)
       }}));
       navigate('#gazete');
+      toast('İlgi alanlarınız kaydedildi.');
     } catch (error) {
-      feedback.textContent = error.message;
-    } finally {
-      button.disabled = false;
+      setStatus(feedback, error.message, true);
     }
-  };
+  });
   return view;
 }

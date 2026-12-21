@@ -2,11 +2,43 @@
 
 import {api} from '../api.js';
 import {briefingPanel, setChatEdition} from '../chat.js';
-import {dateText, node, status} from '../dom.js';
+import {actionLink, dateText, documentView, emptyState, node, setStatus, status, whileBusy} from '../dom.js';
 import {setEditionLabels} from '../masthead.js';
 import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
+import {toast} from '../toast.js';
 import {article, figure, publishers, storyActions, storyTitle} from './cards.js';
+
+// Makes a new version of today's edition. The answer is the current version when no story has changed.
+function newVersion(edition) {
+  const tools = node('div', null, 'actions');
+  const button = node('button', 'Bugün için yeni sürüm oluştur');
+  const feedback = status('');
+  button.type = 'button';
+  button.onclick = () => whileBusy(button, async () => {
+    setStatus(feedback, '');
+    try {
+      const next = await api('/editions/today', {method: 'POST'});
+      if (!next.changed) setStatus(feedback, 'Son sürümden beri değişen haber yok.');
+      if (button.isConnected && next.id !== edition.id) navigate('#sayi/' + next.id);
+      if (next.changed) toast('Yeni sürüm oluşturuldu.');
+    } catch (error) {
+      setStatus(feedback, error.message, true);
+    }
+  });
+  tools.append(button, feedback);
+  return tools;
+}
+
+function emptyEdition(edition) {
+  const hidden = edition.stories.length > 0;
+  const view = documentView(hidden ? 'Bütün haberler gizli' : 'Henüz haber yok');
+  const text = hidden ? 'Bu sayıdaki bütün haberleri gizlediniz. Yeni sürüm, varsa başka haberlerle hazırlanır.' :
+    user ? 'Bu sayı hazırlandığında haber yoktu. Haberler geldikçe yeni bir sürüm oluşturabilirsiniz.' :
+      'Bugünün demo haberleri henüz hazır değil. Kendi gazetenizi okumak için giriş yapın.';
+  view.append(emptyState(text, user ? newVersion(edition) : actionLink('Giriş yap', '#giris')));
+  return view;
+}
 
 export function newspaper(edition, category) {
   setChatEdition(edition);
@@ -18,12 +50,17 @@ export function newspaper(edition, category) {
     const grid = node('div', null, 'story-grid');
     const stories = visible.filter((story) => story.category === category);
     section.append(node('h2', categories[category]), grid);
-    if (!stories.length) grid.append(node('p', 'Bu kategoride haber yok.'));
+    if (!stories.length) {
+      const hidden = edition.stories.some((story) => story.category === category);
+      grid.replaceWith(emptyState(
+        hidden ? 'Bu kategorideki bütün haberleri gizlediniz.' : 'Bu sayıda bu kategoriden haber yok.',
+        actionLink('Ön sayfaya dön', edition.id ? '#sayi/' + edition.id : '#gazete')));
+    }
     stories.forEach((story) => grid.append(article(story, edition)));
     return section;
   }
   const [leadStory, ...others] = visible;
-  if (!leadStory) return node('p', 'Bu sayı için henüz haber yok.');
+  if (!leadStory) return emptyEdition(edition);
   const layout = node('div');
   const front = node('div', null, 'front');
   const lead = node('article', null, 'lead');
@@ -53,24 +90,6 @@ export function newspaper(edition, category) {
     section.append(sectionTitle, grid);
     layout.append(section);
   });
-  if (user && edition.id) {
-    const tools = node('div', null, 'actions');
-    const button = node('button', 'Bugün için yeni sürüm oluştur');
-    const feedback = status('');
-    button.onclick = async () => {
-      button.disabled = true;
-      try {
-        const next = await api('/editions/today', {method: 'POST'});
-        if (!next.changed) feedback.textContent = 'Son sürümden beri değişen haber yok.';
-        if (button.isConnected && next.id !== edition.id) navigate('#sayi/' + next.id);
-      } catch (error) {
-        feedback.textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    };
-    tools.append(button, feedback);
-    layout.append(tools);
-  }
+  if (user && edition.id) layout.append(newVersion(edition));
   return layout;
 }
