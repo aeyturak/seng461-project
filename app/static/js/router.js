@@ -4,7 +4,7 @@ import {api, ApiError} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
 import {content, editionName} from './dom.js';
 import {isCurrent, loadDemoStory, loadEdition, loadEditions, loadToday} from './editions.js';
-import {labelEdition, masthead} from './masthead.js';
+import {labelEdition, markCurrent, masthead} from './masthead.js';
 import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
 import {markRead} from './read.js';
 import {categories, setCategories, setUser, user} from './session.js';
@@ -88,9 +88,10 @@ export async function render() {
     const editionId = !known ? null : route === 'sayi' || route === 'haber' ? first : route === 'kategori' ? second : null;
     if (known && ['', 'gazete', 'sayi', 'kategori'].includes(route)) hideChat();
     else setChatEdition(null);
-    masthead(route || 'gazete', route === 'kategori' ? first : undefined, editionId);
+    const page = route ? location.hash : '#gazete';
+    masthead(page, editionId);
     labelEdition(null);
-    if (known && !authRoutes.includes(route)) setReturnRoute(route ? location.hash : '#gazete');
+    if (known && !authRoutes.includes(route)) setReturnRoute(page);
     if (!known) view = notFoundView();
     else if (['giris', 'kayit'].includes(route)) view = authView(route === 'kayit');
     else if (route === 'sifremi-unuttum') view = resetRequestView();
@@ -106,18 +107,21 @@ export async function render() {
       if (current !== revision) return;
       const fromSaved = route === 'kayitli-haber' && story.saved;  // Not for a reader who got the address from another.
       labelEdition({demo: story.demo});
+      markCurrent('true', '#kategori/' + story.category, fromSaved && '#kaydedilenler');
       view = storyView(story, fromSaved ? '#kaydedilenler' : '#gazete');
       markRead(story);
     } else {
-      // An address with an edition in it may lead to an old one.
+      // An address with an edition in it may lead to an old one, which belongs to the archive.
       const edition = await (editionId ? loadEdition(editionId) : loadToday());
       const latest = !editionId || await isCurrent(edition);
       if (current !== revision) return;
+      markCurrent('true', latest ? '#gazete' : '#arsiv');
       if (route === 'haber') {
         // The same object as on the front page, so a story saved here is a saved one there too.
         const story = edition.stories.find(({id}) => id === Number(second));
         if (!story) throw new ApiError('Haber bu sayıda bulunamadı.', 404);
         labelEdition({...edition, demo: story.demo});
+        markCurrent('true', '#kategori/' + story.category + '/' + editionId);
         view = storyView(story, '#sayi/' + editionId);
         markRead(story);
       } else {

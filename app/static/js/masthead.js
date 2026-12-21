@@ -29,16 +29,13 @@ for (const strip of [account, menu]) {
   new ResizeObserver(() => showCurrent(strip)).observe(strip);
 }
 
-export function masthead(route, category, editionId) {
+// `page` is the hash of the page on screen. With an `editionId` the category menu stays in that edition.
+export function masthead(page, editionId) {
   account.replaceChildren();
   const items = user
     ? [['Gazetem', 'gazete'], ['Arşiv', 'arsiv'], ['Kaydedilenler', 'kaydedilenler'], ['İlgi alanlarım', 'tercihler']]
     : [['Giriş yap', 'giris'], ['Kayıt ol', 'kayit']];
-  items.forEach(([label, slug]) => {
-    const item = link(label, '#' + slug);
-    if (slug === route) item.setAttribute('aria-current', 'page');
-    account.append(item);
-  });
+  account.append(...items.map(([label, slug]) => link(label, '#' + slug)));
   if (user) {
     const logout = node('button', 'Çıkış', 'link-button');
     logout.onclick = () => confirmLeave() && whileBusy(logout, async () => {
@@ -60,14 +57,20 @@ export function masthead(route, category, editionId) {
   for (const [slug, label] of Object.entries({'': 'Ön Sayfa', ...categories})) {
     const front = editionId ? '#sayi/' + editionId : '#gazete';
     const categoryPath = '#kategori/' + slug + (editionId ? '/' + editionId : '');
-    const item = link(label, slug ? categoryPath : front);
-    if (slug === category || (!slug && ['gazete', 'sayi'].includes(route))) {
-      item.setAttribute('aria-current', 'page');
-    }
-    menu.append(item);
+    menu.append(link(label, slug ? categoryPath : front));
   }
-  showCurrent(account);
-  showCurrent(menu);
+  markCurrent('page', page);
+}
+
+// Marks at most one link in each menu, found by its hash: 'page' for the page on screen, 'true' for a section it
+// belongs to, such as the category of a story. The router adds the sections when the page has loaded, because they
+// are not known before.
+export function markCurrent(value, ...hashes) {
+  for (const strip of [account, menu]) {
+    const item = [...strip.querySelectorAll('a')].find(({hash}) => hashes.includes(hash));
+    if (item && !strip.querySelector('[aria-current]')) item.setAttribute('aria-current', value);
+    showCurrent(strip);
+  }
 }
 
 // The date and the line under the title. A page that belongs to no edition shows today's date.
