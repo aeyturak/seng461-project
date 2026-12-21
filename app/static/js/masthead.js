@@ -2,7 +2,7 @@
 
 import {api} from './api.js';
 import {link, node, whileBusy} from './dom.js';
-import {navigate} from './navigation.js';
+import {confirmLeave, navigate, setUnsaved} from './navigation.js';
 import {categories, setUser, user} from './session.js';
 import {toast} from './toast.js';
 
@@ -41,9 +41,10 @@ export function masthead(route, category, editionId) {
   });
   if (user) {
     const logout = node('button', 'Çıkış', 'link-button');
-    logout.onclick = () => whileBusy(logout, async () => {
+    logout.onclick = () => confirmLeave() && whileBusy(logout, async () => {
       try {
         await api('/auth/logout', {method: 'POST'});
+        setUnsaved(null);  // Already asked.
         setUser(null);
         navigate('#gazete');
         toast('Çıkış yapıldı.');

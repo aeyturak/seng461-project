@@ -2,7 +2,7 @@
 
 import {initChat} from './chat.js';
 import {content} from './dom.js';
-import {setRenderer} from './navigation.js';
+import {mayLeave, setRenderer} from './navigation.js';
 import {initOffline} from './offline.js';
 import {render} from './router.js';
 import {initTheme} from './theme.js';
@@ -15,5 +15,5 @@ document.querySelector('.skip').addEventListener('click', (event) => {
   content.focus();
 });
 setRenderer(render);
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { if (mayLeave()) render(); });
 render();

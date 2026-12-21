@@ -55,14 +55,6 @@ export async function whileBusy(button, task) {
   }
 }
 
-// Sends a form with `send`, one request at a time.
-export function onSubmit(form, button, send) {
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    whileBusy(button, send);
-  };
-}
-
 // A link that looks like a button, on its own line.
 export function actionLink(label, href) {
   const line = node('div', null, 'actions');
@@ -93,12 +85,4 @@ export function documentView(title) {
   const view = node('section', null, 'document');
   view.append(node('h1', title));
   return view;
-}
-
-export function inputField(label, options) {
-  const field = node('label', label);
-  const input = node('input');
-  Object.assign(input, options);
-  field.append(input);
-  return [field, input];
 }
