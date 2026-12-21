@@ -54,7 +54,7 @@ function show(view, title) {
   content.removeAttribute('aria-busy');
   pageStatus.textContent = '';
   const left = finishLoading();
-  const heading = content.querySelector('h1, h2') ?? content;
+  const heading = content.querySelector('h1');
   document.title = (title ?? heading.textContent) + ' — MyDaily AI';
   if (shown) {
     const followed = left && [...content.querySelectorAll('a')].find((anchor) => anchor.hash === left);
