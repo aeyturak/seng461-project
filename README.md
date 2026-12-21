@@ -76,6 +76,83 @@ Sunucu, modele dakikada yaklaşık bir yanıt yazdırır (`GROQ_OUTPUT_TPM`). Ye
 
 Demo hesabı olmadan da ana sayfa üzerinden **Demo** gazetesi okunabilir. Uygulamanın kişisel gazete, arşiv ve kaynak doğrulama akışları `/api/v1` altında bulunur. Swagger'ın **Try it out** özelliği, aynı tarayıcıda girişle oluşan oturum çerezini kullanır.
 
+## Arayüz
+
+| Masaüstü, açık tema | Telefon, koyu tema |
+| --- | --- |
+| <img src="docs/screenshots/front-1280-light.jpg" width="560" alt="Ön sayfa: en üstte kaynaklı Günün Özeti, altında manşet ve kısa haberler"> | <img src="docs/screenshots/front-375-dark.jpg" width="240" alt="Telefonda ön sayfa: yana kayan menüler ve özetin ilk iki maddesi"> |
+| <img src="docs/screenshots/chat-1280-light.jpg" width="560" alt="Gündem sohbeti sağda bir panelde: soru, iki maddelik yanıt ve maddelerin kaynakları"> | <img src="docs/screenshots/chat-375-dark.jpg" width="240" alt="Telefonda gündem sohbeti tam ekran"> |
+
+### Ekranlar
+
+| Ekran | Ne işe yarar |
+| --- | --- |
+| **Ön sayfa** (Gazetem) | Yapay zekânın hazırladığı kaynaklı **Günün Özeti**, manşet, kısa haberler ve kategori bölümleri. Bölümler okurun ilgi alanlarıyla başlar. En altta **Bugün için yeni sürüm oluştur** bulunur. |
+| **Kategori** | Açık sayının tek bir kategorideki haberleri. |
+| **Haber** | Özet, fotoğraf ve olayı yazan bütün yayıncıların bağlantıları. Haber kaydedilir, beğenilir, gizlenir veya paylaşılır. |
+| **Gündem sohbeti** | Açık sayı hakkında soru sorulur. Yanıtın her maddesi dayandığı habere ve yayıncılara bağlanır. Eski sayılarda da çalışır. |
+| **İlgi alanlarım** | Takip edilen kategoriler ve anahtar kelimeler. Kaydedince gazete yeniden dizilir. |
+| **Arşiv** | Günlere göre eski sayılar ve aynı günün önceki sürümleri. |
+| **Kaydedilenler** | Kaydedilen haberler. |
+| **Giriş, kayıt, şifre sıfırlama** | Giriş sayfasındaki iki düğme formu demo hesaplarıyla doldurur. |
+
+| Haber | İlgi alanlarım | Arşiv |
+| --- | --- | --- |
+| <img src="docs/screenshots/story-1280-light.jpg" width="270" alt="Haber sayfası: başlık, özet, fotoğraf ve yayıncılar"> | <img src="docs/screenshots/interests-1280-light.jpg" width="270" alt="İlgi alanları formu: seçili kategoriler ve anahtar kelimeler"> | <img src="docs/screenshots/archive-1280-light.jpg" width="270" alt="Arşiv: günler ve bugünün önceki sürümleri"> |
+
+### Klavye
+
+- İlk `Tab` **İçeriğe geç** bağlantısını gösterir; `Enter` menüleri atlar. Sayfa değişince odak yeni sayfanın başlığına geçer.
+- `Esc` sohbeti kapatır ve odağı sohbeti açan düğmeye döndürür.
+- Anahtar kelime alanında `Enter` veya virgül kelimeyi ekler, boş alanda `Backspace` son kelimeyi siler.
+- Tema seçicisine `Tab` ile girilir, seçim ok tuşlarıyla değişir. Kategoriler `Boşluk` ile seçilir.
+
+### Tema
+
+Üst şeritteki **Sistem / Açık / Koyu** seçicisi bütün sayfaya uygulanır. **Sistem** cihazın temasını izler. Seçim o tarayıcıda saklanır, hesaba bağlı değildir.
+
+### Mobil kullanım
+
+Ayrı bir mobil sürüm yoktur, aynı sayfa genişliğe uyar: 640 pikselin altında tek, 640'tan sonra iki, 1024'ten sonra üç sütun. Telefonda hesap ve kategori menüleri yana kayar, özetin ilk iki maddesi görünür (**Devamını göster** kalanını açar) ve sohbet tam ekran açılır. Dokunma alanları en az 44 pikseldir.
+
+### Tarayıcılar
+
+| | Chrome, Edge | Firefox | Safari |
+| --- | --- | --- | --- |
+| Gereken en düşük sürüm | 123 | 128 | 17.5 |
+
+Sürümler, kodun kullandığı en yeni özelliklerden (`light-dark()`, `Object.groupBy`, `AbortSignal.any`, CSS `content` içinde alternatif metin) ve MDN uyumluluk verisinden çıkarıldı. Arayüz yalnızca Chromium tabanlı tarayıcıda denendi; Firefox, Safari ve gerçek bir telefonda denenmedi. JavaScript açık olmalıdır.
+
+### Frontend mimarisi
+
+- **Saf HTML, CSS ve JavaScript.** Kütüphane, framework, npm paketi ve derleme adımı yoktur. Dosyalar yazıldıkları hâliyle servis edilir; değişikliği görmek için sayfayı yenilemek yeter (eski dosya kalırsa `Ctrl+F5`).
+- **Tek sayfa.** `app/templates/index.html` iskelettir. `router.js` adresin `#` sonrasını okur (`#gazete`, `#haber/12/3`) ve ilgili görünümü çizer.
+- **ES modülleri.** Giriş noktası `main.js`'tir. Yeni bir modül `index.html` içindeki `modulepreload` listesine de eklenir.
+- **Backend bağlantısı.** Bütün veri `fetch` ile `/api/v1` JSON uçlarından gelir. İstekler, hata mesajları ve zaman aşımı `api.js`'te toplanır. Oturum `HttpOnly` çerezdedir, JavaScript onu okumaz.
+- **Güvenlik.** API'den gelen metin sayfaya HTML olarak değil, düz metin olarak eklenir.
+
+```text
+app/templates/index.html    sayfa iskeleti, meta bilgiler, modül listesi
+app/static/css/paper.css    bütün stiller; renk, boşluk ve yazı değişkenleri dosyanın başında
+app/static/img/             ikonlar ve demo manşet fotoğrafı
+app/static/js/
+  main.js                   giriş noktası
+  router.js, navigation.js  adres → görünüm, geri dönüş, odak ve kaydırma
+  api.js, session.js        /api/v1 istekleri, oturum
+  editions.js               açık sekmede tutulan sayılar
+  masthead.js, theme.js     üst bölüm ve menüler, tema seçici
+  chat.js, answer.js        gündem sohbeti, Günün Özeti, kaynaklı yanıtlar
+  fields.js, keywords.js    form alanları ve anahtar kelimeler
+  dom.js, toast.js, …       ortak parçalar: öğe kurma, bildirim, paylaşma, çevrimdışı şeridi
+  views/                    her ekran için bir dosya, ayrıca haber kartı, yükleme ve hata sayfaları
+```
+
+Her dosyanın ilk satırları ne yaptığını açıklar.
+
+### Ders kurallarına uygunluk
+
+Backend FastAPI ile, frontend saf HTML, CSS ve JavaScript ile yazıldı. İzin verilen Bootstrap dahil hiçbir frontend kütüphanesi kullanılmadı; ikonlar, tema ve sayfa düzeni projenin kendi kodudur.
+
 ## Canlı haber toplama
 
 ```sh
