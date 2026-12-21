@@ -127,7 +127,7 @@ def find_image(entry):
     img = BeautifulSoup(entry.get("summary", ""), "html.parser").find("img")
     if img and img.get("src"):
         return img["src"]
-    return None
+    return entry.get("photo", "").strip() or None  # fetch_rss'teki <image> etiketi
 
 
 def shorten(text, limit=DESCRIPTION_LIMIT):
@@ -171,7 +171,10 @@ def fetch_rss(source):
     """Tek bir RSS kaynagindan haberleri ceker."""
     response = requests.get(source["url"], headers=HEADERS, timeout=TIMEOUT)
     response.raise_for_status()
-    feed = feedparser.parse(response.content)
+    # Anadolu Ajansi ve CNN Turk gorseli <image>https://...</image> diye gonderiyor. feedparser haberin
+    # icindeki <image> etiketini atiyor, o yuzden adini degistiriyoruz. Sitenin logosu bu kalipta degil.
+    content = re.sub(rb"<image>(\s*https?://[^<]+)</image>", rb"<photo>\1</photo>", response.content)
+    feed = feedparser.parse(content)
 
     articles = []
     for entry in feed.entries:

@@ -29,3 +29,22 @@ def test_html_codes_are_decoded_and_notices_are_skipped(monkeypatch):
         ('Samsung "Hey ChatGPT" komutunu ekliyor', "İstanbul'da tanıtıldı."),
         ("Basın İlan Kurumu'ndan yeni karar", ""),
     ]
+
+
+# Anadolu Ajansı and CNN Türk send the photo like this. The <image> of the channel is the logo of the site.
+PHOTO_FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Deneme</title>
+<image><url>https://site.example.test/logo.png</url><title>Deneme</title></image>
+<item>
+  <title>Fotoğraflı haber</title><link>https://site.example.test/gundem/haber-1</link>
+  <image>https://site.example.test/haber-1.jpg</image>
+</item>
+<item><title>Fotoğrafsız haber</title><link>https://site.example.test/gundem/haber-2</link></item>
+</channel></rss>"""
+
+
+def test_photo_in_image_tag_is_read(monkeypatch):
+    response = SimpleNamespace(content=PHOTO_FEED.encode(), raise_for_status=lambda: None)
+    monkeypatch.setattr(fetcher.requests, "get", lambda *args, **kwargs: response)
+    articles = fetcher.fetch_rss({"name": "Deneme", "url": "https://site.example.test/rss"})
+    assert [article["image_url"] for article in articles] == ["https://site.example.test/haber-1.jpg", None]
