@@ -28,7 +28,8 @@ const page = (...children) => [box('div', 'document', bone('headline'), ...child
 
 const list = () => page(...repeat(5, () => card('short-item')));
 
-const story = () => page(bone('line'), bone('short'), box('figure', '', bone('photo')), bone('line'), bone('line'));
+const story = () => [box('div', 'document story', bone('headline'), bone('line'), bone('short'),
+  box('figure', '', bone('photo')), box('div', 'sources', bone('title'), ...repeat(4, () => card('short-item'))))];
 
 const kinds = {
   '': front, gazete: front, sayi: front, kategori: category, arsiv: list, kaydedilenler: list,
