@@ -1,10 +1,11 @@
 // Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
-import {problemText, renderAnswer} from './answer.js';
+import {aiAvailable, problemText, renderAnswer} from './answer.js';
 import {AI_TIMEOUT, api} from './api.js';
-import {editionName, link, node, setStatus, status} from './dom.js';
+import {editionName, link, node, setStatus, status, today} from './dom.js';
 import {size} from './fields.js';
 import {user} from './session.js';
+import {recall, remember} from './tab-store.js';
 
 // The limits of Question in app/schemas.py.
 const SHORTEST = 3;
@@ -12,7 +13,7 @@ const LONGEST = 500;
 
 // Suggested questions. The server looks for their words in the headlines and summaries, all but the most general
 // ones, so they name the category and nothing else. There is none for "Gündem", which is one of the general words.
-const general = 'Bugünün gelişmeleri nelerdir?';
+const general = ({date}) => (date === today() ? 'Bugünün' : 'Günün') + ' gelişmeleri nelerdir?';
 const topics = {
   dunya: 'Dünyada neler oldu?', ekonomi: 'Ekonomide neler oldu?', spor: 'Spor haberleri neler?',
   saglik: 'Sağlıkta neler oldu?', teknoloji: 'Teknolojide neler oldu?', bilim: 'Bilimde neler oldu?',
@@ -33,7 +34,10 @@ const chatSend = chatForm.querySelector('button');
 const chatCount = document.querySelector('#chat-count');
 const chatError = document.querySelector('#chat-error');
 const wideScreen = matchMedia('(min-width: 640px)');  // The breakpoint in paper.css that makes the chat a side panel.
-let chatContext = null;
+const CHATS = 'edition-chats';
+const chats = new Map();  // The conversations of `chatReader` by edition and version, also while they are not on screen.
+let chatReader = null;
+let chatContext = null;  // The one of the edition on screen.
 let chatOpener = null;
 
 // Whether the reader is at the end of the conversation. One who has scrolled up stays there when it grows.
@@ -52,58 +56,94 @@ function fitChat() {
 
 function closeChat(restoreFocus = true) {
   if (!chatDialog.open) return;
+  chatContext.scroll = chatBody.scrollTop;
   chatDialog.close();
   chatToggle.setAttribute('aria-expanded', 'false');
-  if (restoreFocus && chatOpener?.isConnected) chatOpener.focus();
+  // The button that opened the chat is gone when the reader has moved to another page of the edition since.
+  if (restoreFocus) (chatOpener?.isConnected ? chatOpener : chatToggle).focus();
 }
 
-export function setChatEdition(edition) {
+// The conversation about an edition: the one kept in memory, the one that this tab remembers from before a reload, or
+// a new one. An entry is {question, answer, problem}; until its reply arrives it has neither of the last two.
+function chatFor(edition) {
   const reader = user?.email ?? null;
-  const previous = chatContext;
-  if (!edition || !previous || previous.edition.id !== edition.id ||
-      previous.edition.version !== edition.version || previous.reader !== reader) {
+  if (reader !== chatReader) chats.clear();
+  chatReader = reader;
+  const key = edition.id + '/' + edition.version;
+  if (!chats.has(key)) {
+    const entries = (recall(CHATS)?.[key] ?? []).map((entry) => entry.answer || entry.problem ? entry :
+      {...entry, problem: {text: 'Yanıt gelmeden sayfa yenilendi.', retry: true}});
+    chats.set(key, {key, reader, entries, waiting: null, draft: '', scroll: null});
+  }
+  return Object.assign(chats.get(key), {edition});
+}
+
+function saveChat({key, reader, entries}) {
+  if (reader !== user?.email) return;  // Signed out while the reply was on its way.
+  const saved = entries.map(({question, answer, problem}) => ({question, answer, problem}));
+  remember(CHATS, {...recall(CHATS), [key]: saved});
+}
+
+// The edition on screen, or null on a page without one. The log is filled while the chat is closed, so a screen
+// reader does not read a whole conversation again.
+export function setChatEdition(edition) {
+  const next = edition && chatFor(edition);
+  if (next !== chatContext) {
     closeChat(false);
-    chatContext = edition ? {edition, reader, entries: [], waiting: null, ready: false, checking: null} : null;
+    if (chatContext) chatContext.draft = chatQuestion.value;
+    chatContext = next;
     chatLog.replaceChildren();
     chatSuggestions.replaceChildren();
     chatStatus.replaceChildren();
     chatForm.hidden = true;
-    setQuestion('');
-    showBusy(false);
+    setQuestion(next?.draft ?? '');
+    showBusy(Boolean(next?.waiting));
+    next?.entries.forEach((entry) => {
+      addExchange(entry);
+      drawReply(next, entry);
+    });
   }
   chatToggle.hidden = !edition;
   if (edition) {
     chatEdition.textContent = (edition.demo ? 'Demo · ' : '') + editionName(edition);
+    chatQuestion.placeholder = edition.date === today() ? 'Bugünün gündeminde ne var?' : 'Bu sayıda neler var?';
   }
 }
 
+// While the next page loads. The side panel stays open, because that page may belong to the same edition; if it does
+// not, setChatEdition() closes the panel.
 export function hideChat() {
-  closeChat(false);
+  if (chatDialog.matches(':modal')) closeChat(false);
   chatToggle.hidden = true;
 }
 
+// Fills the status line, and shows the form when a question can be asked.
 async function checkChat(context) {
   if (!context.reader || !context.edition.id) {
     chatStatus.replaceChildren('Kişisel gazeteniz hakkında soru sormak için ', link('giriş yapın', '#giris'), '.');
     return false;
   }
-  if (context.ready) return true;
-  if (!context.checking) {
-    chatStatus.textContent = 'Servis durumu kontrol ediliyor…';
-    context.checking = api('/ai/status').then(({configured}) => {
-      if (context !== chatContext) return false;
-      context.ready = configured;
-      chatForm.hidden = !configured;
-      chatStatus.textContent = configured ? 'Yanıtlar açık gazete sayısının kaynaklarına dayanır.' :
-        'Yapay zekâ servisi yapılandırılmadı.';
-      if (configured) suggest(context);
-      return configured;
-    }).catch((error) => {
-      if (context === chatContext) chatStatus.textContent = error.message;
-      return false;
-    }).finally(() => { context.checking = null; });
+  if (!chatForm.hidden) return true;
+  chatStatus.textContent = 'Servis durumu kontrol ediliyor…';
+  let ready = false;
+  let lines;
+  try {
+    ready = await aiAvailable();
+    lines = [ready ? 'Yanıtlar açık gazete sayısının kaynaklarına dayanır.' :
+      'Yapay zekâ bu sunucuda henüz etkin değil, bu yüzden soru sorulamıyor. Etkinleşince bu sayının haberleri ' +
+      'hakkında soru sorabilir, kaynaklı yanıtlar alabilirsiniz.'];
+  } catch (error) {
+    const retry = textButton('Tekrar dene', () => {
+      chatClose.focus();  // openChat() moves the focus on from there, as it does when the chat opens.
+      openChat();
+    }, 'link-button');
+    lines = [error.message, ' ', retry];
   }
-  return context.checking;
+  if (context !== chatContext) return false;
+  chatStatus.replaceChildren(...lines);
+  chatForm.hidden = !ready;
+  if (ready) suggest(context);
+  return ready;
 }
 
 async function openChat(opener) {
@@ -117,6 +157,9 @@ async function openChat(opener) {
     else chatDialog.showModal();
     chatToggle.setAttribute('aria-expanded', 'true');
     chatClose.focus();
+    if (context.scroll != null) chatBody.scrollTop = context.scroll;
+    else if (context.entries.length) showEntry(context.entries.at(-1));
+    context.scroll = null;
   }
   const ready = await checkChat(context);
   if (ready && context === chatContext && chatDialog.open) {
@@ -163,7 +206,7 @@ function textButton(label, run, className) {
 function suggest({edition, entries}) {
   const present = new Set(edition.stories.filter((story) => !story.hidden).map((story) => story.category));
   const wanted = [...present].filter((slug) => !user.interests.length || user.interests.includes(slug));
-  const questions = [general, ...wanted.map((slug) => topics[slug]).filter(Boolean).slice(0, 3)];
+  const questions = [general(edition), ...wanted.map((slug) => topics[slug]).filter(Boolean).slice(0, 3)];
   chatSuggestions.replaceChildren(...questions.filter((text) => !entries.some(({question}) => question === text))
     .map((text) => textButton(text, () => ask(text))));
 }
@@ -197,19 +240,27 @@ function showEntry({reply}) {
   chatBody.scrollTop = reply.closest('.exchange').offsetTop;
 }
 
+function addExchange(entry) {
+  entry.reply = node('div', null, 'answer');
+  const exchange = node('div', null, 'exchange');
+  exchange.append(bubble('Siz', 'bubble-reader', node('p', entry.question)),
+    bubble('MyDaily AI', 'bubble-ai', entry.reply));
+  chatLog.append(exchange);
+}
+
 function ask(question) {
   const context = chatContext;
-  if (!context?.ready || context.waiting) return;
-  const entry = {question, answer: null, problem: null, request: null, reply: node('div', null, 'answer')};
-  const exchange = node('div', null, 'exchange');
-  exchange.append(bubble('Siz', 'bubble-reader', node('p', question)), bubble('MyDaily AI', 'bubble-ai', entry.reply));
+  if (context.waiting) return;
+  const entry = {question, answer: null, problem: null};
   context.entries.push(entry);
-  chatLog.append(exchange);
+  saveChat(context);
+  addExchange(entry);
   send(context, entry);
 }
 
 // Sends the question of an entry, the first time or again. Cancelling only ends the wait: the server still finishes
-// the answer and counts it towards the hourly limit.
+// the answer and counts it towards the hourly limit. The reader may leave the page in the meantime: the reply goes to
+// the conversation, which may be on screen again, in new elements, when it arrives.
 async function send(context, entry) {
   if (context.waiting) return;
   const {edition} = context;
@@ -228,9 +279,12 @@ async function send(context, entry) {
     // Asking again can only help when no answer came or the server failed. The other errors would be the same.
     entry.problem = request.signal.aborted ? {text: 'Yanıtı beklemeyi bıraktınız.', retry: true} :
       {text: problemText(error), failed: true, retry: !error.status || error.status >= 500};
-    if (error.status === 429 && context === chatContext && !chatQuestion.value) setQuestion(entry.question);
+    if (error.status === 429 && context !== chatContext) context.draft ||= entry.question;
+    else if (error.status === 429 && !chatQuestion.value) setQuestion(entry.question);
   }
   context.waiting = null;
+  saveChat(context);
+  if (context !== chatContext || !chatDialog.open) context.scroll = null;  // Opens at the new reply.
   const follow = atEnd();
   const focused = entry.reply.contains(document.activeElement);
   drawReply(context, entry);
@@ -258,7 +312,7 @@ export function initChat() {
   chatQuestion.addEventListener('input', () => checkQuestion(false));
   chatForm.onsubmit = (event) => {
     event.preventDefault();
-    if (chatContext?.waiting || !checkQuestion(true)) return;
+    if (chatContext.waiting || !checkQuestion(true)) return;
     const question = chatQuestion.value.trim();
     setQuestion('');
     ask(question);
@@ -296,7 +350,7 @@ function shorten(list) {
 export function briefingPanel(edition) {
   const panel = node('section', null, 'brief');
   const body = node('div', null, 'brief-body');
-  const heading = node('h2', 'Günün Özeti');
+  const heading = node('h2', edition.date === today() ? 'Günün Özeti' : 'O Günün Özeti');
   heading.id = 'brief-title';
   panel.setAttribute('aria-labelledby', heading.id);
   const header = node('div', null, 'brief-header');
@@ -315,9 +369,10 @@ export function briefingPanel(edition) {
   const load = async () => {
     body.replaceChildren(status('Yapay zekâ özeti hazırlanıyor…'));
     try {
-      const {configured} = await api('/ai/status');
-      if (!configured) {
-        body.replaceChildren(node('p', 'Yapay zekâ servisi yapılandırılmadığı için özet gösterilemiyor.'));
+      if (!await aiAvailable()) {
+        ask.remove();
+        body.replaceChildren(node('p', 'Yapay zekâ bu sunucuda henüz etkin değil. Etkinleşince bu sayının ' +
+          'kaynaklı özeti burada görünecek.'));
         return;
       }
       const result = await loadBriefing(edition);
