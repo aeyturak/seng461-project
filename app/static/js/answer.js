@@ -1,6 +1,22 @@
-// An AI answer and the text of a failed one, drawn the same way in the chat and in the briefing on the front page.
+// What the chat and the briefing on the front page share: whether AI is available, an answer, and the text of a
+// failed one.
 
+import {api} from './api.js';
 import {link, node, renderSource} from './dom.js';
+
+let available = null;
+
+// Whether the server has an AI service. Asked until it says yes, then remembered for the rest of the visit.
+export function aiAvailable() {
+  available ??= api('/ai/status').then(({configured}) => {
+    if (!configured) available = null;
+    return configured;
+  }).catch((error) => {
+    available = null;
+    throw error;
+  });
+  return available;
+}
 
 // Every item is about one story of the edition: its text, a link with the headline, and the publishers it rests on.
 export function renderAnswer(target, edition, {items, limitation}) {

@@ -352,6 +352,8 @@ html:has(#edition-chat:modal) { overflow: hidden; }
 .chat-header h2 { font-size: var(--text-xl); line-height: var(--leading-tight); }
 #chat-edition, #chat-status { font: var(--text-xs)/var(--leading-snug) var(--font-sans); color: var(--color-muted); }
 #chat-edition { margin-top: var(--space-1); }
+/* Without the form the status line is all there is to read. */
+.chat-body:has(+ [hidden]) #chat-status { font-size: var(--text-md); }
 #chat-close { flex: none; font-size: var(--text-lg); line-height: var(--leading-tight); }
 .chat-body { position: relative; flex: 1; overflow: auto; overscroll-behavior: contain; min-height: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-md); }
 .exchange { display: grid; gap: var(--space-2); padding-top: var(--space-3); }
