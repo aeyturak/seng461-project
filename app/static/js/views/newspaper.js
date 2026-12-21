@@ -1,11 +1,11 @@
 // Front and category pages of an edition: lead story, short news, category sections, the new version button, and a
 // notice on an edition that is not the current one.
 
-import {api} from '../api.js';
 import {briefingPanel, setChatEdition} from '../chat.js';
 import {
   actionLink, documentView, editionName, emptyState, link, node, setStatus, status, today, whileBusy
 } from '../dom.js';
+import {refreshToday} from '../editions.js';
 import {labelEdition} from '../masthead.js';
 import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
@@ -25,7 +25,7 @@ function newVersion(edition) {
   button.onclick = () => whileBusy(button, async () => {
     setStatus(feedback, '');
     try {
-      const next = await api('/editions/today', {method: 'POST'});
+      const next = await refreshToday();
       if (!next.changed) setStatus(feedback, 'Son sürümden beri değişen haber yok.');
       if (button.isConnected && next.id !== edition.id) navigate('#sayi/' + next.id);
       if (next.changed) toast('Yeni sürüm oluşturuldu.');

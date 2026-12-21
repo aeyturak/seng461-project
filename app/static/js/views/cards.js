@@ -2,6 +2,7 @@
 
 import {api} from '../api.js';
 import {link, node, setStatus, status, timeNode, whileBusy} from '../dom.js';
+import {markStory} from '../editions.js';
 import {isRead} from '../read.js';
 import {categories, user} from '../session.js';
 import {share} from '../share.js';
@@ -126,7 +127,10 @@ export function storyActions(story, card) {
   };
   const set = (action, undoPath, field) => async (on) => {
     const done = await (on ? run(path, {method: 'POST', body: {action}}) : run(undoPath, {method: 'DELETE'}));
-    if (done) story[field] = on;
+    if (done) {
+      story[field] = on;
+      markStory(story, field, on);
+    }
     return done;
   };
   const hide = set('hide', path + '/hide', 'hidden');
