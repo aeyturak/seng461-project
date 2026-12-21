@@ -10,6 +10,24 @@ const editionLabel = document.querySelector('#edition-label');
 const account = document.querySelector('#account');
 const menu = document.querySelector('#categories');
 
+// Both menus scroll sideways when they do not fit. Fade the edge that hides more items (.strip in paper.css).
+function fadeEdges(strip) {
+  strip.classList.toggle('more-before', strip.scrollLeft > 1);
+  strip.classList.toggle('more-after', strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1);
+}
+
+function showCurrent(strip) {
+  const current = strip.querySelector('[aria-current]');
+  if (current) strip.scrollLeft += current.getBoundingClientRect().left - strip.getBoundingClientRect().left -
+    (strip.clientWidth - current.offsetWidth) / 2;
+  fadeEdges(strip);
+}
+
+for (const strip of [account, menu]) {
+  strip.addEventListener('scroll', () => fadeEdges(strip), {passive: true});
+  new ResizeObserver(() => showCurrent(strip)).observe(strip);
+}
+
 export function masthead(route, category, editionId) {
   account.replaceChildren();
   const items = user
@@ -43,11 +61,8 @@ export function masthead(route, category, editionId) {
     }
     menu.append(item);
   }
-  // On small screens both menus scroll sideways: bring the current page into view.
-  for (const strip of [account, menu]) {
-    const current = strip.querySelector('[aria-current]');
-    if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
-  }
+  showCurrent(account);
+  showCurrent(menu);
 }
 
 export function setEditionLabels(date, edition) {

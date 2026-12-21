@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f4ed" data-light="#f7f4ed" data-dark="#1d1b18">
   <title>MyDaily AI — Kişisel gazeteniz</title>
   <script>
@@ -24,21 +24,19 @@
   <header class="masthead page">
     <div class="utility">
       <span id="paper-date">Günlük gazete</span>
-      <div class="utility-end">
-        <nav id="account" aria-label="Hesap ve gazete"></nav>
-        <div id="theme-picker" class="theme-switch" role="radiogroup" aria-labelledby="theme-label">
-          <span id="theme-label">Tema</span>
-          <span class="theme-options">
-            <label><input type="radio" name="theme" value="system">Sistem</label>
-            <label><input type="radio" name="theme" value="light">Açık</label>
-            <label><input type="radio" name="theme" value="dark">Koyu</label>
-          </span>
-        </div>
+      <div id="theme-picker" class="theme-switch" role="radiogroup" aria-labelledby="theme-label">
+        <span id="theme-label">Tema</span>
+        <span class="theme-options">
+          <label><input type="radio" name="theme" value="system">Sistem</label>
+          <label><input type="radio" name="theme" value="light">Açık</label>
+          <label><input type="radio" name="theme" value="dark">Koyu</label>
+        </span>
       </div>
+      <nav id="account" class="strip" aria-label="Hesap ve gazete"></nav>
     </div>
     <a class="brand" href="#gazete" aria-label="MyDaily AI, ön sayfa">MyDaily <span>AI</span></a>
     <div class="imprint"><span id="edition-label">Kişisel gazeteniz</span></div>
-    <nav id="categories" class="categories" aria-label="Haber kategorileri"></nav>
+    <nav class="category-bar" aria-label="Haber kategorileri"><div id="categories" class="strip categories"></div></nav>
   </header>
   <main id="content" class="page" tabindex="-1"><p role="status">Gazete yükleniyor…</p></main>
   <footer class="page footer"><a href="#gazete">MyDaily AI</a><span>SENG 461 · Ders projesi</span></footer>
