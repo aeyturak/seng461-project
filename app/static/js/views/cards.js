@@ -27,10 +27,8 @@ export function figure(story, lazy = true) {
   image.height = 400;
   if (lazy) image.loading = 'lazy';
   image.src = src.href;
-  image.addEventListener('error', () => {
-    image.remove();
-    frame.prepend(node('p', 'Fotoğraf yüklenemedi.', 'status'));
-  });
+  // A deleted photo, or one that its publisher does not allow on other sites: show the story as one without a photo.
+  image.addEventListener('error', () => frame.remove());
   frame.append(image);
   if (!story.image_credit) return frame;
   const caption = node('figcaption', known ? null : story.image_credit);
