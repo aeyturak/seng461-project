@@ -69,6 +69,7 @@ RSS_SOURCES = [
 # Ornek: aa.com.tr/tr/ekonomi/... -> ekonomi, trthaber.com/haber/spor/... -> spor
 URL_CATEGORIES = {
     "gundem": "gundem", "turkiye": "gundem", "siyaset": "gundem", "politika": "gundem",
+    "yerel-haberler": "gundem",
     "dunya": "dunya",
     "ekonomi": "ekonomi", "finans": "ekonomi", "sektorler": "ekonomi",
     "spor": "spor", "sporarena": "spor",
