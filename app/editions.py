@@ -2,10 +2,10 @@ from collections import Counter
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import selectinload
 
-from app.models import Article, Edition, EditionStory, Interaction, User
+from app.models import Article, Edition, EditionStory, Interaction, NewsEvent, User
 
 FRONT_PAGE = 24  # The reader's top stories; newspaper.js shows this many on the front page.
 PER_CATEGORY = 9  # Every category page gets at least this many stories, if there are enough.
@@ -44,8 +44,14 @@ def make_edition(db, user, day, force=False):
     zone = ZoneInfo("Europe/Istanbul")
     start = datetime.combine(day, time.min, zone).astimezone(timezone.utc)
     end = datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(timezone.utc)
+    # Today's edition also takes the live news of the last 24 hours, so it is not almost empty after midnight.
+    # Demo stories and the editions of other days keep to their own day.
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(hours=24) if start <= now < end else start
     articles = db.scalars(
-        select(Article).where(Article.published_at >= start, Article.published_at < end)
+        select(Article).where(Article.published_at < end, or_(
+            Article.published_at >= start,
+            and_(Article.published_at >= since, Article.event.has(NewsEvent.demo.is_(False)))))
         .options(selectinload(Article.source), selectinload(Article.event)).order_by(Article.id)
     ).all()
     groups = {}
@@ -81,7 +87,7 @@ def make_edition(db, user, day, force=False):
             ranked.append(group)
     event_ids = [group[0].event_id for group in ranked]
     earlier_articles = db.scalars(select(Article).where(
-        Article.event_id.in_(event_ids), Article.published_at < start,
+        Article.event_id.in_(event_ids), Article.published_at < since,
         Article.published_at >= start - timedelta(hours=36),
     ).options(selectinload(Article.source)).order_by(Article.id))
     for article in earlier_articles:

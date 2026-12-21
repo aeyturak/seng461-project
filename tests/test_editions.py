@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.services.import_news import import_articles
 
@@ -19,6 +19,19 @@ def test_categories_outside_the_interests_have_stories(login):
     stories = [story["category"] for story in login().post("editions/today").json()["stories"]]
     assert set(stories[:24]) == {"teknoloji"}  # The front page still belongs to the reader's interests.
     assert (stories.count("ekonomi"), stories.count("spor")) == (9, 2)
+
+
+def test_today_takes_live_news_of_the_last_24_hours(login):
+    client = login()
+    demo = [story["title"] for story in client.get("editions/today").json()["stories"]]
+    assert demo and not any(title.endswith("— arşiv") for title in demo)  # Demo stories of earlier days stay on their day.
+    now = datetime.now(timezone.utc)
+    import_articles([
+        {"title": f"{hours} saat önceki haber", "url": f"https://example.test/{hours}", "source": "Kaynak",
+         "published_at": now - timedelta(hours=hours), "description": "", "image_url": None, "category": "teknoloji"}
+        for hours in (23.5, 25)])
+    titles = [story["title"] for story in client.post("editions/today").json()["stories"]]
+    assert ("23.5 saat önceki haber" in titles, "25 saat önceki haber" in titles) == (True, False)
 
 
 def test_other_readers_edition_is_hidden(login):
