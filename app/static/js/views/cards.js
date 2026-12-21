@@ -166,10 +166,11 @@ export function storyActions(story, card) {
   return actions;
 }
 
-export function article(story, edition, {className, badge} = {}) {
+// `edition` is null on the saved list. A story that is hidden there stays on it.
+export function article(story, edition, {className, badge, heading = 'h3'} = {}) {
   const item = node('article', null, className);
-  item.append(storyMeta(story, {card: item, badge}), storyTitle(story, edition, 'h3'),
+  item.append(storyMeta(story, {card: item, badge}), storyTitle(story, edition, heading),
     node('p', story.summary), publishers(story));
-  if (user && edition?.id) item.append(storyActions(story, item));
+  if (user) item.append(storyActions(story, edition && item));
   return item;
 }
