@@ -8,6 +8,7 @@ Test etmek icin proje klasorunde:
     python -m app.services.fetcher
 """
 import hashlib
+import html
 import os
 import re
 import sys
@@ -79,8 +80,8 @@ URL_CATEGORIES = {
     "kultur-sanat": "kultur-sanat", "magazin": "kultur-sanat", "kelebek": "kultur-sanat",
 }
 
-# Linkinde bu klasorler olan kayitlar haber degil (reklam), hic almiyoruz
-SKIP_SECTIONS = {"advertorial"}
+# Linkinde bu klasorler olan kayitlar haber degil (reklam, resmi ilan), hic almiyoruz
+SKIP_SECTIONS = {"advertorial", "resmi-ilanlar"}
 
 # NewsData.io'nun kategorileri -> bizim kategorimiz ("top" gibi genel olanlar yok)
 NEWSDATA_CATEGORIES = {
@@ -103,7 +104,8 @@ def clean_html(text):
     """Aciklamadaki HTML etiketlerini temizleyip duz metin dondurur."""
     if not text:
         return ""
-    return BeautifulSoup(text, "html.parser").get_text(" ", strip=True)
+    # Bazi sitelerde (ornek: Dunya) etiketler silinince de &#039; gibi kodlar kaliyor
+    return html.unescape(BeautifulSoup(text, "html.parser").get_text(" ", strip=True))
 
 
 def struct_to_datetime(struct):
@@ -152,7 +154,7 @@ def make_article(title, url, source, published_at, description, image_url, categ
     """Tum kaynaklar icin ortak haber formati.
     category None ise kaynak kategori vermiyor demek, yapay zeka basliga gore secer."""
     return {
-        "title": (title or "").strip(),
+        "title": html.unescape(title or "").strip(),
         "url": url,
         "source": source,
         "published_at": published_at,
@@ -176,7 +178,7 @@ def fetch_rss(source):
         if not entry.get("title") or not entry.get("link"):
             continue
         if SKIP_SECTIONS & set(url_sections(entry.link)):
-            continue  # reklam
+            continue  # reklam ya da resmi ilan
         articles.append(make_article(
             title=entry.title,
             url=entry.link,
