@@ -13,8 +13,19 @@ const chatLog = document.querySelector('#chat-log');
 const chatForm = document.querySelector('#chat-form');
 const chatQuestion = document.querySelector('#chat-question');
 const chatSend = chatForm.querySelector('button');
+const wideScreen = matchMedia('(min-width: 640px)');  // The breakpoint in paper.css that makes the chat a side panel.
 let chatContext = null;
 let chatOpener = null;
+
+// An on-screen keyboard covers the page without resizing it, so give the chat the part that stays visible.
+// While the reader has zoomed in, that part is only a detail of the page: use the full height then.
+function fitChat() {
+  const {height, offsetTop, scale} = window.visualViewport;
+  const zoomed = scale > 1.01;
+  chatDialog.style.setProperty('--chat-top', zoomed ? '' : offsetTop + 'px');
+  chatDialog.style.setProperty('--chat-height', zoomed ? '' : height + 'px');
+  if (document.activeElement === chatQuestion) chatLog.parentElement.scrollTop = chatLog.parentElement.scrollHeight;
+}
 
 function closeChat(restoreFocus = true) {
   if (!chatDialog.open) return;
@@ -76,7 +87,10 @@ async function openChat(opener) {
   if (!context) return;
   if (!chatDialog.open) {
     chatOpener = opener;
-    chatDialog.show();
+    fitChat();
+    // On a phone the chat covers the page, so the page behind it must not scroll or take focus.
+    if (wideScreen.matches) chatDialog.show();
+    else chatDialog.showModal();
     chatToggle.setAttribute('aria-expanded', 'true');
     chatClose.focus();
   }
@@ -144,6 +158,11 @@ async function sendChatQuestion(question) {
 export function initChat() {
   chatToggle.onclick = () => chatDialog.open ? closeChat() : openChat(chatToggle);
   chatClose.onclick = () => closeChat();
+  // Also covers a close by the browser itself, such as the back gesture on Android.
+  chatDialog.addEventListener('close', () => chatToggle.setAttribute('aria-expanded', 'false'));
+  for (const type of ['resize', 'scroll']) {
+    window.visualViewport.addEventListener(type, () => { if (chatDialog.open) fitChat(); });
+  }
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && chatDialog.open) {
       event.preventDefault();
@@ -169,6 +188,21 @@ function loadBriefing(edition) {
     request.catch(() => briefings.delete(edition.id));
   }
   return briefings.get(edition.id);
+}
+
+// On a phone the briefing starts with two items, so the lead story stays near the top of the page (paper.css hides
+// the others). From 640px every item is visible and the button is hidden.
+function shorten(list) {
+  if (!list || list.children.length < 3) return;
+  const more = node('button', 'Devamını göster', 'link-button brief-more');
+  more.type = 'button';
+  more.setAttribute('aria-expanded', 'false');
+  more.onclick = () => {
+    const expanded = list.classList.toggle('expanded');
+    more.textContent = expanded ? 'Daha az göster' : 'Devamını göster';
+    more.setAttribute('aria-expanded', String(expanded));
+  };
+  list.after(more);
 }
 
 // "Günün Özeti": the AI briefing, shown above the lead story.
@@ -202,6 +236,7 @@ export function briefingPanel(edition) {
       const result = await loadBriefing(edition);
       body.replaceChildren();
       renderAnswer(body, edition, result);
+      shorten(body.querySelector('ul'));
     } catch (error) {
       const retry = node('button', 'Tekrar dene');
       retry.type = 'button';

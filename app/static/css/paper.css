@@ -148,11 +148,13 @@ figcaption a, .citations a { display: inline-flex; align-items: center; min-heig
 .brief-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .brief-body ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--brief-column)), 1fr)); gap: var(--space-2) var(--space-6); font-size: var(--text-md); line-height: var(--leading-snug); }
 .brief-body li { max-width: var(--measure); border-left: 2px solid var(--color-accent); padding-left: var(--space-3); }
+.brief-body ul:not(.expanded) li:nth-child(n + 3) { display: none; }
 .brief .citations, #chat-log .citations { font: var(--text-xs)/var(--leading-snug) var(--font-sans); }
 .brief h2 { font-size: var(--text-xl); line-height: var(--leading-tight); }
 .shorts h2 { font-size: var(--text-2xl); line-height: var(--leading-tight); margin-bottom: var(--space-3); }
 .brief p, .shorts p, .story-grid p { color: var(--color-muted); font-size: var(--text-md); line-height: var(--leading-snug); }
 .brief-body button { margin-top: var(--space-3); }
+.brief-body .brief-more { margin-top: 0; font: 650 var(--text-sm) var(--font-sans); }
 .lead .publishers, .short-item .publishers, .story-grid .publishers { margin-top: var(--space-2); color: var(--color-accent); font: 650 var(--text-xs)/var(--leading-snug) var(--font-sans); }
 .story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
 .story-actions .status { flex-basis: 100%; margin: 0; }
@@ -293,6 +295,8 @@ html:has(#edition-chat:modal) { overflow: hidden; }
   :root { --page-margin: 40px; --columns: 2; }
   #theme-label { position: static; clip-path: none; }
   .brief h2 { font-size: var(--text-2xl); }
+  .brief-body ul:not(.expanded) li:nth-child(n + 3) { display: list-item; }
+  .brief-more { display: none; }
   .shorts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-8); }
   .shorts h2 { grid-column: 1 / -1; }
   /* The last story of an odd number takes the whole row instead of leaving half of it empty. */
