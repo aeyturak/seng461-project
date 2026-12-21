@@ -1,7 +1,8 @@
 // Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
+import {problemText, renderAnswer} from './answer.js';
 import {AI_TIMEOUT, api} from './api.js';
-import {editionName, link, node, renderSource, status} from './dom.js';
+import {editionName, link, node, status} from './dom.js';
 import {user} from './session.js';
 
 const chatToggle = document.querySelector('#chat-toggle');
@@ -109,22 +110,6 @@ function chatMessage(label, className) {
   return message;
 }
 
-function renderAnswer(target, edition, result) {
-  if (result.items.length) {
-    const list = node('ul');
-    for (const item of result.items) {
-      const row = node('li', item.text);
-      const citations = node('p', null, 'citations');
-      citations.append(link('Haber', '#haber/' + edition.id + '/' + item.event_id));
-      item.sources.forEach((source) => citations.append(' · ', renderSource(source)));
-      row.append(citations);
-      list.append(row);
-    }
-    target.append(list);
-  }
-  if (result.limitation) target.append(status(result.limitation));
-}
-
 async function sendChatQuestion(question) {
   const context = chatContext;
   if (!context?.ready || context.busy || question.length < 3) return;
@@ -145,7 +130,7 @@ async function sendChatQuestion(question) {
     answer.replaceChildren();
     renderAnswer(answer, edition, result);
   } catch (error) {
-    answer.replaceChildren(status(error.message, true));
+    answer.replaceChildren(status(problemText(error), true));
   } finally {
     context.busy = false;
     if (context === chatContext) {
@@ -240,7 +225,7 @@ export function briefingPanel(edition) {
       renderAnswer(body, edition, result);
       shorten(body.querySelector('ul'));
     } catch (error) {
-      body.replaceChildren(status(error.message, true));
+      body.replaceChildren(status(problemText(error), true));
       if (error.status === 429) return;  // The hourly limit: the message says how long to wait.
       const retry = node('button', 'Tekrar dene');
       retry.type = 'button';
