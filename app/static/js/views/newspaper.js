@@ -7,7 +7,7 @@ import {setEditionLabels} from '../masthead.js';
 import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
 import {toast} from '../toast.js';
-import {article, figure, publishers, storyActions, storyTitle} from './cards.js';
+import {article, figure, publishers, storyActions, storyMeta, storyTitle, tint} from './cards.js';
 
 // Makes a new version of today's edition. The answer is the current version when no story has changed.
 function newVersion(edition) {
@@ -46,7 +46,7 @@ export function newspaper(edition, category) {
     (edition.id ? ' · N° ' + edition.id : ''));
   const visible = edition.stories.filter((story) => !story.hidden);
   if (category) {
-    const section = node('section', null, 'section');
+    const section = tint(node('section', null, 'section'), category);
     const grid = node('div', null, 'story-grid');
     const stories = visible.filter((story) => story.category === category);
     section.append(node('h2', categories[category]), grid);
@@ -56,7 +56,7 @@ export function newspaper(edition, category) {
         hidden ? 'Bu kategorideki bütün haberleri gizlediniz.' : 'Bu sayıda bu kategoriden haber yok.',
         actionLink('Ön sayfaya dön', edition.id ? '#sayi/' + edition.id : '#gazete')));
     }
-    stories.forEach((story) => grid.append(article(story, edition)));
+    stories.forEach((story) => grid.append(article(story, edition, {badge: false})));
     return section;
   }
   const [leadStory, ...others] = visible;
@@ -64,32 +64,32 @@ export function newspaper(edition, category) {
   const layout = node('div');
   const front = node('div', null, 'front');
   const lead = node('article', null, 'lead');
-  lead.append(node('p', categories[leadStory.category] + ' / Manşet', 'kicker'),
-    storyTitle(leadStory, edition, 'h1'), node('p', leadStory.summary, 'dek'));
-  lead.append(publishers(leadStory) ?? '');
+  lead.append(storyMeta(leadStory, {note: 'Manşet'}), storyTitle(leadStory, edition, 'h1'),
+    node('p', leadStory.summary, 'dek'), publishers(leadStory));
   if (user && edition.id) lead.append(storyActions(leadStory, lead));
-  if (leadStory.image_url) lead.append(figure(leadStory, false));
+  lead.append(figure(leadStory, false) ?? '');
   const aside = node('aside', null, 'side');
   const briefs = node('section', null, 'shorts');
   briefs.append(node('h2', 'Kısa Haberler'));
-  others.slice(0, 3).forEach((story) => briefs.append(article(story, edition, 'short-item')));
+  others.slice(0, 3).forEach((story) => briefs.append(article(story, edition, {className: 'short-item'})));
   if (!others.length) briefs.append(node('p', 'Bu sayıda başka haber yok.'));
   aside.append(briefs);
   front.append(lead, aside);
   layout.append(briefingPanel(edition), front);
   // The short news are not repeated below. The order comes from the edition: the reader's interests first.
   const rest = others.slice(3);
-  const sections = new Set(rest.map((story) => story.category));
-  sections.forEach((slug) => {
+  const sections = node('div', null, 'sections');
+  new Set(rest.map((story) => story.category)).forEach((slug) => {
     const items = rest.filter((story) => story.category === slug);
-    if (!items.length) return;
-    const section = node('section', null, 'section');
+    const section = tint(node('section', null, 'section'), slug);
+    section.style.setProperty('--stories', items.length);
     const sectionTitle = node('h2', categories[slug]);
     const grid = node('div', null, 'story-grid');
-    items.forEach((story) => grid.append(article(story, edition)));
+    items.forEach((story) => grid.append(article(story, edition, {badge: false})));
     section.append(sectionTitle, grid);
-    layout.append(section);
+    sections.append(section);
   });
+  layout.append(sections);
   if (user && edition.id) layout.append(newVersion(edition));
   return layout;
 }
