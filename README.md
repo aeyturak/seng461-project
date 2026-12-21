@@ -166,6 +166,7 @@ Komut RSS ve NewsData.io kaynaklarını bir kez çeker. Sunucu açıkken otomati
 - **Sıralama:** İlgi alanı ve anahtar kelimeden sonra, daha çok yayıncının yazdığı olaylar öne çıkar.
 - **Görseller:** Yayıncının RSS kaydındaki görsel kopyalanmaz, kendi adresinden gösterilir ve altına yayıncının adı yazılır. Bu, kullanım izni yerine geçmez. Siteyi herkese açmadan önce izinleri kontrol edin veya `NEWS_IMAGES=false` yazın; ayar yalnızca sonradan çekilen haberleri etkiler.
 - **Tarih:** Tarihi olmayan makale saklanır ama sayıya eklenmez.
+- **Bugünün sayısı:** Son 24 saatte yayımlanan canlı haberlerden hazırlanır, böylece gece yarısından hemen sonra da dolu olur. Demo haberleri ve önceki günlerin sayıları kendi günüyle sınırlıdır.
 
 Canlı haberler geldikten sonra **Bugün için yeni sürüm oluştur** ile yeni bir sayı açın.
 
