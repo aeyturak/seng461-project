@@ -1,9 +1,12 @@
-// Front and category pages of an edition: lead story, short news, category sections and the new version button.
+// Front and category pages of an edition: lead story, short news, category sections, the new version button, and a
+// notice on an edition that is not the current one.
 
 import {api} from '../api.js';
 import {briefingPanel, setChatEdition} from '../chat.js';
-import {actionLink, dateText, documentView, emptyState, node, setStatus, status, whileBusy} from '../dom.js';
-import {setEditionLabels} from '../masthead.js';
+import {
+  actionLink, documentView, editionName, emptyState, link, node, setStatus, status, today, whileBusy
+} from '../dom.js';
+import {labelEdition} from '../masthead.js';
 import {navigate} from '../navigation.js';
 import {categories, user} from '../session.js';
 import {toast} from '../toast.js';
@@ -30,20 +33,35 @@ function newVersion(edition) {
   return tools;
 }
 
-function emptyEdition(edition) {
+function oldNotice(edition, category) {
+  const past = edition.date !== today();
+  const notice = node('p', past ? 'Eski bir sayıyı okuyorsunuz: ' + editionName(edition) + '. ' :
+    'Bugünün gazetesinin daha yeni bir sürümü var. ', 'notice');
+  notice.append(link(past ? 'Bugünün gazetesini aç' : 'Son sürümü aç', category ? '#kategori/' + category : '#gazete'));
+  return notice;
+}
+
+function emptyEdition(edition, current) {
   const hidden = edition.stories.length > 0;
   const view = documentView(hidden ? 'Bütün haberler gizli' : 'Henüz haber yok');
-  const text = hidden ? 'Bu sayıdaki bütün haberleri gizlediniz. Yeni sürüm, varsa başka haberlerle hazırlanır.' :
-    user ? 'Bu sayı hazırlandığında haber yoktu. Haberler geldikçe yeni bir sürüm oluşturabilirsiniz.' :
-      'Bugünün demo haberleri henüz hazır değil. Kendi gazetenizi okumak için giriş yapın.';
-  view.append(emptyState(text, user ? newVersion(edition) : actionLink('Giriş yap', '#giris')));
+  const text = hidden ? 'Bu sayıdaki bütün haberleri gizlediniz.' : 'Bu sayı hazırlandığında haber yoktu.';
+  const next = hidden ? ' Yeni sürüm, varsa başka haberlerle hazırlanır.' :
+    ' Haberler geldikçe yeni bir sürüm oluşturabilirsiniz.';
+  view.append(!user ? emptyState('Bugünün demo haberleri henüz hazır değil. Kendi gazetenizi okumak için giriş yapın.',
+    actionLink('Giriş yap', '#giris')) : current ? emptyState(text + next, newVersion(edition)) : node('p', text));
   return view;
 }
 
-export function newspaper(edition, category) {
+// `current` is false on an older day, and on a version of today that has been replaced by a newer one.
+export function newspaper(edition, category, current) {
   setChatEdition(edition);
-  setEditionLabels(dateText(edition.date), (edition.demo ? 'Demo · ' : '') + 'Sayı ' + edition.version +
-    (edition.id ? ' · N° ' + edition.id : ''));
+  labelEdition(edition);
+  const view = page(edition, category, current);
+  if (!current) view.prepend(oldNotice(edition, category));
+  return view;
+}
+
+function page(edition, category, current) {
   const visible = edition.stories.filter((story) => !story.hidden);
   if (category) {
     const section = tint(node('section', null, 'section'), category);
@@ -60,7 +78,7 @@ export function newspaper(edition, category) {
     return section;
   }
   const [leadStory, ...others] = visible;
-  if (!leadStory) return emptyEdition(edition);
+  if (!leadStory) return emptyEdition(edition, current);
   const layout = node('div');
   const front = node('div', null, 'front');
   const lead = node('article', null, 'lead');
@@ -90,6 +108,6 @@ export function newspaper(edition, category) {
     sections.append(section);
   });
   layout.append(sections);
-  if (user && edition.id) layout.append(newVersion(edition));
+  if (user && current) layout.append(newVersion(edition));
   return layout;
 }

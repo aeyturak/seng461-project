@@ -32,10 +32,17 @@ export function dateText(value) {
   return dateFormat.format(new Date(value + 'T12:00:00+03:00'));
 }
 
+export const today = () => dayFormat.format();
+
+// Readers know an edition by its date. The version is only worth a word when that day has several.
+export function editionName({date, version}, several = version > 1) {
+  return dateText(date) + (several ? ' · ' + version + '. sürüm' : '');
+}
+
 // "2 saat önce" within the last week. Older times, and times that are still to come, are written as a date.
 function ago(date) {
   const minutes = Math.floor((Date.now() - date) / 60_000);
-  const days = (Date.parse(dayFormat.format()) - Date.parse(dayFormat.format(date))) / 86_400_000;
+  const days = (Date.parse(today()) - Date.parse(dayFormat.format(date))) / 86_400_000;
   if (minutes < 0 || days > 6) return timestampFormat.format(date);
   if (minutes < 1) return 'az önce';
   if (minutes < 60) return agoFormat.format(-minutes, 'minute');
