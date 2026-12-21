@@ -31,7 +31,7 @@ export function newspaper(edition, category) {
     storyTitle(leadStory, edition, 'h1'), node('p', leadStory.summary, 'dek'));
   lead.append(publishers(leadStory) ?? '');
   if (user && edition.id) lead.append(storyActions(leadStory, lead));
-  if (leadStory.image_url) lead.append(figure(leadStory));
+  if (leadStory.image_url) lead.append(figure(leadStory, false));
   const aside = node('aside', null, 'side');
   const briefs = node('section', null, 'shorts');
   briefs.append(node('h2', 'Kısa Haberler'));
