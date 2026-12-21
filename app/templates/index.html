@@ -16,6 +16,19 @@
       meta.content = dark ? meta.dataset.dark : meta.dataset.light;
     } catch {}
   </script>
+  <script>
+    // main.js replaces #boot as soon as it runs. If one of the modules does not load, none of them runs, so the
+    // message has to come from here.
+    addEventListener('error', () => {
+      const boot = document.querySelector('#boot');
+      if (!boot) return;
+      const reload = document.createElement('button');
+      reload.textContent = 'Sayfayı yenile';
+      reload.onclick = () => location.reload();
+      boot.replaceChildren('Gazete yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.', reload);
+    }, true);
+  </script>
+  <noscript><style>#boot { display: none; }</style></noscript>
   <link rel="stylesheet" href="/static/css/paper.css">
   <script type="module" src="/static/js/main.js"></script>
 </head>
@@ -38,7 +51,10 @@
     <div class="imprint"><span id="edition-label">Kişisel gazeteniz</span></div>
     <nav class="category-bar" aria-label="Haber kategorileri"><div id="categories" class="strip categories"></div></nav>
   </header>
-  <main id="content" class="page" tabindex="-1"><p role="status">Gazete yükleniyor…</p></main>
+  <main id="content" class="page" tabindex="-1">
+    <div id="boot" role="status">Gazete yükleniyor…</div>
+    <noscript><p>Gazeteyi okumak için tarayıcınızda JavaScript açık olmalı.</p></noscript>
+  </main>
   <footer class="page footer"><a href="#gazete">MyDaily AI</a><span>SENG 461 · Ders projesi</span></footer>
   <button id="chat-toggle" type="button" aria-label="Gündem sohbetini aç"
           aria-controls="edition-chat" aria-expanded="false" hidden>

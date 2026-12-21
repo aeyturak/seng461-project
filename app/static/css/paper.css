@@ -135,6 +135,7 @@ p { max-width: var(--measure); }
 .categories a, .headline-link, .footer a { text-decoration: none; }
 .categories [aria-current], .utility [aria-current] { color: var(--color-accent); }
 #content { min-height: 55vh; padding-block: var(--space-5) var(--space-9); }
+#boot button { display: block; margin-top: var(--space-3); }
 .front { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 .lead, .side { min-width: 0; }
 .kicker, .meta { color: var(--color-accent); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
