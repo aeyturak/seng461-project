@@ -144,7 +144,9 @@ p { max-width: var(--measure); }
 .categories > :first-child { margin-inline-start: auto; }
 .categories > :last-child { margin-inline-end: auto; }
 .categories a, .headline-link, .footer a { text-decoration: none; }
-.categories [aria-current], .utility [aria-current] { color: var(--color-accent); }
+/* Not by colour alone: the line is thicker than the one under the other links of the account menu. Two properties,
+   because Safari before 26.2 does not take the thickness in the shorthand. */
+.categories [aria-current], .utility [aria-current] { color: var(--color-accent); text-decoration-line: underline; text-decoration-thickness: 3px; }
 #content { min-height: 55vh; padding-block: var(--space-5) var(--space-9); }
 /* Focused only by the skip link: a ring around the whole page would say nothing. */
 #content:focus { outline: none; }
