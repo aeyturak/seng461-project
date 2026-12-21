@@ -2,7 +2,7 @@
 
 import {api, ApiError} from './api.js';
 import {hideChat, setChatEdition} from './chat.js';
-import {content, dateText, status} from './dom.js';
+import {content, dateText} from './dom.js';
 import {masthead, setEditionLabels} from './masthead.js';
 import {finishLoading, setReturnRoute, startLoading} from './navigation.js';
 import {categories, setCategories, setUser, user} from './session.js';
@@ -13,9 +13,11 @@ import {preferencesView} from './views/preferences.js';
 import {errorView, notFoundView} from './views/problem.js';
 import {resetConfirmView, resetRequestView} from './views/reset.js';
 import {savedView} from './views/saved.js';
+import {skeleton} from './views/skeleton.js';
 import {storyView} from './views/story.js';
 
 const authRoutes = ['giris', 'kayit', 'sifremi-unuttum', 'sifre-yenile'];
+const pageStatus = document.querySelector('#page-status');
 const plainRoutes = ['', 'gazete', 'tercihler', 'arsiv', 'kaydedilenler', ...authRoutes];
 let revision = 0;
 let opening = null;
@@ -47,6 +49,8 @@ function open() {
 // The first page leaves the focus alone, so Tab starts at the top of the page. After that every new view gets it.
 function show(view, title) {
   content.replaceChildren(view);
+  content.removeAttribute('aria-busy');
+  pageStatus.textContent = '';
   finishLoading();
   const heading = content.querySelector('h1, h2') ?? content;
   document.title = (title ?? heading.textContent) + ' — MyDaily AI';
@@ -65,7 +69,9 @@ export async function render() {
   }
   const current = ++revision;
   startLoading();
-  content.replaceChildren(status('Yükleniyor…'));
+  content.setAttribute('aria-busy', 'true');
+  pageStatus.textContent = 'Yükleniyor…';  // Outside <main>: screen readers may skip changes in a busy region.
+  content.replaceChildren(skeleton(route));
   let view, title;
   try {
     await open();

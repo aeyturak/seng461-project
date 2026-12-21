@@ -63,6 +63,22 @@ export function onSubmit(form, button, send) {
   };
 }
 
+// A link that looks like a button, on its own line.
+export function actionLink(label, href) {
+  const line = node('div', null, 'actions');
+  const anchor = link(label, href);
+  anchor.className = 'button';
+  line.append(anchor);
+  return line;
+}
+
+// An empty page or section: what is missing, and one thing to do about it.
+export function emptyState(text, action) {
+  const block = node('div', null, 'empty');
+  block.append(node('p', text), action);
+  return block;
+}
+
 export function renderSource(source, label = source.publisher) {
   try {
     const url = new URL(source.url, location.origin);

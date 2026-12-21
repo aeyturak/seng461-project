@@ -1,15 +1,11 @@
 // Pages shown instead of a view: the address does not exist, or its request failed.
 
 import {ApiError} from '../api.js';
-import {documentView, link, node} from '../dom.js';
+import {actionLink, documentView, link, node} from '../dom.js';
 
 export function notFoundView(message = 'Bu adreste bir sayfa yok. Bağlantı eski ya da eksik olabilir.') {
   const view = documentView('Bulunamadı');
-  const actions = node('div', null, 'actions');
-  const back = link('Gazeteye dön', '#gazete');
-  back.className = 'button';
-  actions.append(back);
-  view.append(node('p', message), actions);
+  view.append(node('p', message), actionLink('Gazeteye dön', '#gazete'));
   return view;
 }
 
