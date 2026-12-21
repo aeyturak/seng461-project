@@ -27,10 +27,40 @@ export function dateText(value) {
   return dateFormat.format(new Date(value + 'T12:00:00+03:00'));
 }
 
+// An error also gets an icon and a bar (paper.css), so it does not differ from other messages by colour alone.
+export function setStatus(element, text, error = false) {
+  element.textContent = text;
+  element.classList.toggle('error', error);
+}
+
 export function status(text, alert = false) {
-  const element = node('p', text, 'status');
+  const element = node('p', null, 'status');
   element.setAttribute('role', alert ? 'alert' : 'status');
+  setStatus(element, text, alert);
   return element;
+}
+
+// Runs `task` while the button is disabled, so a double click sends one request.
+export async function whileBusy(button, task) {
+  const focused = document.activeElement === button;
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  try {
+    return await task();
+  } finally {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    // Browsers drop the focus of a disabled button; give it back unless the reader has moved on.
+    if (focused && document.activeElement === document.body) button.focus({preventScroll: true});
+  }
+}
+
+// Sends a form with `send`, one request at a time.
+export function onSubmit(form, button, send) {
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    whileBusy(button, send);
+  };
 }
 
 export function renderSource(source, label = source.publisher) {
