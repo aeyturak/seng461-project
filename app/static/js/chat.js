@@ -1,8 +1,23 @@
 // Edition chat dialog (/ai/ask) and the AI briefing on the front page (/editions/{id}/briefing).
 
+import {problemText, renderAnswer} from './answer.js';
 import {AI_TIMEOUT, api} from './api.js';
-import {editionName, link, node, renderSource, status} from './dom.js';
+import {editionName, link, node, setStatus, status} from './dom.js';
+import {size} from './fields.js';
 import {user} from './session.js';
+
+// The limits of Question in app/schemas.py.
+const SHORTEST = 3;
+const LONGEST = 500;
+
+// Suggested questions. The server looks for their words in the headlines and summaries, all but the most general
+// ones, so they name the category and nothing else. There is none for "Gündem", which is one of the general words.
+const general = 'Bugünün gelişmeleri nelerdir?';
+const topics = {
+  dunya: 'Dünyada neler oldu?', ekonomi: 'Ekonomide neler oldu?', spor: 'Spor haberleri neler?',
+  saglik: 'Sağlıkta neler oldu?', teknoloji: 'Teknolojide neler oldu?', bilim: 'Bilimde neler oldu?',
+  'kultur-sanat': 'Kültür-sanatta neler oldu?'
+};
 
 const chatToggle = document.querySelector('#chat-toggle');
 const chatDialog = document.querySelector('#edition-chat');
@@ -10,21 +25,29 @@ const chatClose = document.querySelector('#chat-close');
 const chatEdition = document.querySelector('#chat-edition');
 const chatStatus = document.querySelector('#chat-status');
 const chatLog = document.querySelector('#chat-log');
+const chatBody = chatLog.parentElement;
+const chatSuggestions = document.querySelector('#chat-suggestions');
 const chatForm = document.querySelector('#chat-form');
 const chatQuestion = document.querySelector('#chat-question');
 const chatSend = chatForm.querySelector('button');
+const chatCount = document.querySelector('#chat-count');
+const chatError = document.querySelector('#chat-error');
 const wideScreen = matchMedia('(min-width: 640px)');  // The breakpoint in paper.css that makes the chat a side panel.
 let chatContext = null;
 let chatOpener = null;
+
+// Whether the reader is at the end of the conversation. One who has scrolled up stays there when it grows.
+const atEnd = () => chatBody.scrollHeight - chatBody.clientHeight - chatBody.scrollTop < 40;
 
 // An on-screen keyboard covers the page without resizing it, so give the chat the part that stays visible.
 // While the reader has zoomed in, that part is only a detail of the page: use the full height then.
 function fitChat() {
   const {height, offsetTop, scale} = window.visualViewport;
   const zoomed = scale > 1.01;
+  const follow = atEnd();
   chatDialog.style.setProperty('--chat-top', zoomed ? '' : offsetTop + 'px');
   chatDialog.style.setProperty('--chat-height', zoomed ? '' : height + 'px');
-  if (document.activeElement === chatQuestion) chatLog.parentElement.scrollTop = chatLog.parentElement.scrollHeight;
+  if (follow) chatBody.scrollTop = chatBody.scrollHeight;
 }
 
 function closeChat(restoreFocus = true) {
@@ -40,13 +63,13 @@ export function setChatEdition(edition) {
   if (!edition || !previous || previous.edition.id !== edition.id ||
       previous.edition.version !== edition.version || previous.reader !== reader) {
     closeChat(false);
-    chatContext = edition ? {edition, reader, busy: false, ready: false, checking: null} : null;
+    chatContext = edition ? {edition, reader, entries: [], waiting: null, ready: false, checking: null} : null;
     chatLog.replaceChildren();
-    chatQuestion.value = '';
+    chatSuggestions.replaceChildren();
     chatStatus.replaceChildren();
     chatForm.hidden = true;
-    chatSend.disabled = false;
-    chatSend.removeAttribute('aria-busy');
+    setQuestion('');
+    showBusy(false);
   }
   chatToggle.hidden = !edition;
   if (edition) {
@@ -61,7 +84,7 @@ export function hideChat() {
 
 async function checkChat(context) {
   if (!context.reader || !context.edition.id) {
-    chatStatus.replaceChildren('Kişisel gazeten hakkında soru sormak için ', link('giriş yap', '#giris'), '.');
+    chatStatus.replaceChildren('Kişisel gazeteniz hakkında soru sormak için ', link('giriş yapın', '#giris'), '.');
     return false;
   }
   if (context.ready) return true;
@@ -73,6 +96,7 @@ async function checkChat(context) {
       chatForm.hidden = !configured;
       chatStatus.textContent = configured ? 'Yanıtlar açık gazete sayısının kaynaklarına dayanır.' :
         'Yapay zekâ servisi yapılandırılmadı.';
+      if (configured) suggest(context);
       return configured;
     }).catch((error) => {
       if (context === chatContext) chatStatus.textContent = error.message;
@@ -100,61 +124,121 @@ async function openChat(opener) {
   }
 }
 
-function chatMessage(label, className) {
-  const message = node('div', null, className);
-  message.append(node('p', label, 'kicker'));
-  chatLog.append(message);
-  const body = chatLog.parentElement;
-  body.scrollTop = body.scrollHeight;
-  return message;
+// Updates the counter and returns whether the question can be sent. `report` also tells the reader why it cannot.
+function checkQuestion(report) {
+  const length = size(chatQuestion.value.trim());
+  const problem = length < SHORTEST ? `Soru en az ${SHORTEST} karakter olmalı.` :
+    length > LONGEST ? `Soru en fazla ${LONGEST} karakter olabilir.` : '';
+  const shown = report && problem;
+  chatCount.textContent = length + '/' + LONGEST;
+  chatCount.classList.toggle('over', length > LONGEST);
+  setStatus(chatError, shown || '', Boolean(shown));
+  chatQuestion.setAttribute('aria-invalid', String(Boolean(shown)));
+  return !problem;
 }
 
-function renderAnswer(target, edition, result) {
-  if (result.items.length) {
-    const list = node('ul');
-    for (const item of result.items) {
-      const row = node('li', item.text);
-      const citations = node('p', null, 'citations');
-      citations.append(link('Haber', '#haber/' + edition.id + '/' + item.event_id));
-      item.sources.forEach((source) => citations.append(' · ', renderSource(source)));
-      row.append(citations);
-      list.append(row);
-    }
-    target.append(list);
+function setQuestion(text) {
+  chatQuestion.value = text;
+  checkQuestion(false);
+}
+
+// While a reply is on its way the input is read-only, not disabled: it keeps the focus, and a phone that focuses it
+// does not open the keyboard over the reply.
+function showBusy(busy) {
+  chatQuestion.readOnly = busy;
+  chatSend.disabled = busy;
+  chatSend.setAttribute('aria-busy', String(busy));
+  chatSuggestions.hidden = busy;
+}
+
+function textButton(label, run, className) {
+  const button = node('button', label, className);
+  button.type = 'button';
+  button.onclick = run;
+  return button;
+}
+
+// The general question, and one for up to three of the reader's interests, in the order of the edition's stories. A
+// question that was already asked is left out.
+function suggest({edition, entries}) {
+  const present = new Set(edition.stories.filter((story) => !story.hidden).map((story) => story.category));
+  const wanted = [...present].filter((slug) => !user.interests.length || user.interests.includes(slug));
+  const questions = [general, ...wanted.map((slug) => topics[slug]).filter(Boolean).slice(0, 3)];
+  chatSuggestions.replaceChildren(...questions.filter((text) => !entries.some(({question}) => question === text))
+    .map((text) => textButton(text, () => ask(text))));
+}
+
+function bubble(name, className, content) {
+  const box = node('div', null, 'bubble ' + className);
+  box.append(node('p', name, 'bubble-name'), content);
+  return box;
+}
+
+// The reply in its present state: on its way, answered, or failed. The log around it is a live region, so nothing in
+// it has a role of its own.
+function drawReply(context, entry) {
+  const {reply, answer, problem} = entry;
+  reply.replaceChildren();
+  if (context.waiting === entry) {
+    reply.append(node('p', 'Yanıt hazırlanıyor…', 'waiting'),
+      textButton('İptal et', () => entry.request.abort(), 'link-button'));
+  } else if (answer) {
+    renderAnswer(reply, context.edition, answer);
+  } else {
+    const message = node('p', null, 'status');
+    setStatus(message, problem.text, problem.failed);
+    reply.append(message);
+    if (problem.retry) reply.append(textButton('Tekrar dene', () => send(context, entry)));
   }
-  if (result.limitation) target.append(status(result.limitation));
 }
 
-async function sendChatQuestion(question) {
+// Scrolls to the question of an entry with the start of its reply, or to the end when the reply is short.
+function showEntry({reply}) {
+  chatBody.scrollTop = reply.closest('.exchange').offsetTop;
+}
+
+function ask(question) {
   const context = chatContext;
-  if (!context?.ready || context.busy || question.length < 3) return;
-  context.busy = true;
-  chatSend.disabled = true;
-  chatSend.setAttribute('aria-busy', 'true');
-  const entry = chatMessage('Sen', 'chat-user');
-  entry.append(node('p', question));
-  const reply = chatMessage('MyDaily AI');
-  const answer = node('div', null, 'answer');
-  answer.append(status('Yanıt hazırlanıyor…'));
-  reply.append(answer);
+  if (!context?.ready || context.waiting) return;
+  const entry = {question, answer: null, problem: null, request: null, reply: node('div', null, 'answer')};
+  const exchange = node('div', null, 'exchange');
+  exchange.append(bubble('Siz', 'bubble-reader', node('p', question)), bubble('MyDaily AI', 'bubble-ai', entry.reply));
+  context.entries.push(entry);
+  chatLog.append(exchange);
+  send(context, entry);
+}
+
+// Sends the question of an entry, the first time or again. Cancelling only ends the wait: the server still finishes
+// the answer and counts it towards the hourly limit.
+async function send(context, entry) {
+  if (context.waiting) return;
+  const {edition} = context;
+  const request = new AbortController();
+  context.waiting = entry;
+  entry.request = request;
+  showBusy(true);
+  chatQuestion.focus();  // The button that sent it is about to disappear.
+  drawReply(context, entry);
+  showEntry(entry);
   try {
-    const edition = context.edition;
-    const result = await api('/ai/ask', {method: 'POST', timeout: AI_TIMEOUT, body: {
-      edition_id: edition.id, version: edition.version, question
+    entry.answer = await api('/ai/ask', {method: 'POST', timeout: AI_TIMEOUT, signal: request.signal, body: {
+      edition_id: edition.id, version: edition.version, question: entry.question
     }});
-    answer.replaceChildren();
-    renderAnswer(answer, edition, result);
   } catch (error) {
-    answer.replaceChildren(status(error.message, true));
-  } finally {
-    context.busy = false;
-    if (context === chatContext) {
-      chatSend.disabled = false;
-      chatSend.removeAttribute('aria-busy');
-      const body = chatLog.parentElement;
-      body.scrollTop = body.scrollHeight;
-    }
+    // Asking again can only help when no answer came or the server failed. The other errors would be the same.
+    entry.problem = request.signal.aborted ? {text: 'Yanıtı beklemeyi bıraktınız.', retry: true} :
+      {text: problemText(error), failed: true, retry: !error.status || error.status >= 500};
+    if (error.status === 429 && context === chatContext && !chatQuestion.value) setQuestion(entry.question);
   }
+  context.waiting = null;
+  const follow = atEnd();
+  const focused = entry.reply.contains(document.activeElement);
+  drawReply(context, entry);
+  if (context !== chatContext) return;
+  showBusy(false);
+  suggest(context);
+  if (focused) chatQuestion.focus();
+  if (follow) showEntry(entry);
 }
 
 export function initChat() {
@@ -171,12 +255,13 @@ export function initChat() {
       closeChat();
     }
   });
+  chatQuestion.addEventListener('input', () => checkQuestion(false));
   chatForm.onsubmit = (event) => {
     event.preventDefault();
+    if (chatContext?.waiting || !checkQuestion(true)) return;
     const question = chatQuestion.value.trim();
-    if (question.length < 3 || chatContext?.busy) return;
-    chatQuestion.value = '';
-    sendChatQuestion(question);
+    setQuestion('');
+    ask(question);
   };
 }
 
@@ -240,7 +325,7 @@ export function briefingPanel(edition) {
       renderAnswer(body, edition, result);
       shorten(body.querySelector('ul'));
     } catch (error) {
-      body.replaceChildren(status(error.message, true));
+      body.replaceChildren(status(problemText(error), true));
       if (error.status === 429) return;  // The hourly limit: the message says how long to wait.
       const retry = node('button', 'Tekrar dene');
       retry.type = 'button';
