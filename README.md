@@ -4,7 +4,9 @@ SENG 461 dönem projesi. MyDaily AI, farklı yayıncıların aynı olay hakkınd
 
 ## Kurulum
 
-Python 3.11+ ve çalışan bir PostgreSQL sunucusu gerekir. Aşağıdaki örnekte yerel PostgreSQL rolünüzün veritabanı oluşturma yetkisi olduğu varsayılır.
+Python 3.11+ ve çalışan bir PostgreSQL sunucusu gerekir. Aşağıdaki örneklerde yerel PostgreSQL rolünüzün veritabanı oluşturma yetkisi olduğu varsayılır.
+
+macOS ve Linux:
 
 ```sh
 python3 -m venv .venv
@@ -12,6 +14,26 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 createdb mydaily
 cp .env.example .env
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
+```
+
+Windows (PowerShell):
+
+```powershell
+py -3 -m venv .venv
+Set-ExecutionPolicy -Scope Process Bypass
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+& "C:\Program Files\PostgreSQL\17\bin\createdb.exe" -U postgres -h localhost mydaily
+Copy-Item .env.example .env
+notepad .env
+```
+
+`.env` dosyasında `DATABASE_URL` değerine PostgreSQL rolünüzü ve şifrenizi yazıp kaydedin (örnek aşağıdaki tabloda), sonra devam edin. PostgreSQL sürümünüz farklıysa yoldaki `17`'yi değiştirin.
+
+```powershell
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
@@ -32,7 +54,7 @@ Gazeteyi `http://127.0.0.1:8000/`, Swagger'ı `http://127.0.0.1:8000/docs` adres
 | `APP_URL` | Şifre sıfırlama bağlantısının başındaki site adresi. Varsayılan `http://127.0.0.1:8000`. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Şifre sıfırlama e-postası. `SMTP_HOST` boşsa bağlantı e-posta yerine sunucu konsoluna yazılır; bu yalnızca yerel kullanım içindir. |
 
-Projeyi güncelledikten sonra `alembic upgrade head` komutunu yeniden çalıştırın. Kategori kayıtları Alembic migration'ında eklenir. Demo seed bugünü ve önceki iki günü `Europe/Istanbul` saat diliminde hazırlar. Aynı gün tekrar çalıştırılabilir. Demo kaynakları kurmaca yayıncıların uygulama içi kaynak sayfalarıdır. Manşet görseli flowcomm'un İstanbul Boğazı fotoğrafıdır ve gazetede kadrajlanarak kullanılır. [Fotoğraf ve kredi](https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+Projeyi güncelledikten sonra `alembic upgrade head` komutunu yeniden çalıştırın. Kategori kayıtları Alembic migration'ında eklenir. Demo seed bugünü ve önceki iki günü `Europe/Istanbul` saat diliminde hazırlar. Aynı gün tekrar çalıştırılabilir. **Yeni bir günde, gazeteyi açmadan önce `python -m app.seed` komutunu yeniden çalıştırın.** Gazete önce açıldıysa o günün sayısı boş oluşur; komuttan sonra gazetedeki **Bugün için yeni sürüm oluştur** düğmesine basın. Demo kaynakları kurmaca yayıncıların uygulama içi kaynak sayfalarıdır. Manşet görseli flowcomm'un İstanbul Boğazı fotoğrafıdır ve gazetede kadrajlanarak kullanılır. [Fotoğraf ve kredi](https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
 
 ## Ders demosu
 
@@ -46,9 +68,11 @@ Projeyi güncelledikten sonra `alembic upgrade head` komutunu yeniden çalışt�
 1. Gerçek model demosu için [Groq Console](https://console.groq.com/keys) üzerinden bir anahtar oluşturun. `.env` dosyasına `GROQ_API_KEY` değerini yazın, gerekirse `GROQ_MODEL` seçin ve Uvicorn'u yeniden başlatın. Groq, açık sayıdaki yayıncı adlarını, başlıkları, kaynak bağlantılarını ve makale açıklamalarını alır. [Groq API belgeleri](https://console.groq.com/docs/api-reference).
 2. Teknoloji hesabıyla giriş yapın. **İlgi Alanlarım** ekranında bir kategori veya anahtar kelime değiştirip **Kaydet ve gazeteyi aç** düğmesine basın.
 3. Manşeti açın ve iki yayıncı bağlantısını ziyaret edin. Bir haberi kaydedip **Kaydedilenler** ekranında görün.
-4. Gazeteye dönün. **Günün Özeti** ön sayfanın üstünde kendiliğinden hazırlanır. **Bu sayıya soru sor** ile kendi sorunuzu da sorabilirsiniz. Anahtar yoksa bu alanda servisin yapılandırılmadığı yazar. Bir özet maddesinin haber bağlantısını açıp aynı sayıda bulunduğunu ve yayıncı bağlantılarının haber detayındaki kaynaklarla eşleştiğini kontrol edin.
+4. Gazeteye dönün. **Günün Özeti** ön sayfanın üstünde kendiliğinden hazırlanır. **Bu sayıya soru sor** ile kendi sorunuzu da sorabilirsiniz. Anahtar yoksa bu alanda “Yapay zekâ bu sunucuda henüz etkin değil.” yazar ve soru sorulamaz; yapay zekâ dışındaki adımlar anahtarsız da çalışır. Bir özet maddesinin haber bağlantısını açıp aynı sayıda bulunduğunu ve yayıncı bağlantılarının haber detayındaki kaynaklarla eşleştiğini kontrol edin.
 5. **Arşiv** ekranında geçmiş tarihli bir sayı seçin. AI panelinde bu sayıya ilişkin bir soru sorun. Sonra bugünkü gazetede bir haberi gizleyip yeni sürüm oluşturun ve arşivde önceki sürümün aynı manşet ve haber sırasına sahip olduğunu kontrol edin.
 6. Ayrı bir tarayıcı oturumunda ekonomi hesabıyla giriş yapın. Gazetenin manşetini, tercihleri ve kaydedilenleri karşılaştırın. Diğer hesaba ait sayı kimliğiyle `GET /api/v1/editions/{id}` çağrısının 404 verdiğini kontrol edin.
+
+Sunucu, modele dakikada yaklaşık bir yanıt yazdırır (`GROQ_OUTPUT_TPM`). Yeni bir özetten ya da sorudan sonra bir dakika bekleyin; erken sorulan soruda arayüz beklemenizi söyler ve **Tekrar dene** düğmesini gösterir. Hazırlanmış özet saklanır, yeniden açmak beklemez.
 
 Demo hesabı olmadan da ana sayfa üzerinden **Demo** gazetesi okunabilir. Uygulamanın kişisel gazete, arşiv ve kaynak doğrulama akışları `/api/v1` altında bulunur. Swagger'ın **Try it out** özelliği, aynı tarayıcıda girişle oluşan oturum çerezini kullanır.
 
@@ -58,7 +82,7 @@ Demo hesabı olmadan da ana sayfa üzerinden **Demo** gazetesi okunabilir. Uygul
 python -m app.services.import_news
 ```
 
-Komut RSS ve NewsData.io kaynaklarını bir kez çeker. Sunucu açıkken otomatik çekmek için `.env` dosyasında `NEWS_IMPORT_MINUTES=30` yazın; ilk çekim sunucu açılırken yapılır. Varsayılan kapalıdır, çünkü bir günde canlı haber varsa yeni sayılar demo haberleri yerine canlı haberlerden oluşur ve aşağıdaki demo adımları değişir.
+Komut RSS ve NewsData.io kaynaklarını bir kez çeker. Sunucu açıkken otomatik çekmek için `.env` dosyasında `NEWS_IMPORT_MINUTES=30` yazın; ilk çekim sunucu açılırken yapılır. Varsayılan kapalıdır, çünkü bir günde canlı haber varsa yeni sayılar demo haberleri yerine canlı haberlerden oluşur ve [ders demosunun](#ders-demosu) adımları değişir.
 
 - **Gruplama:** Aynı olayın farklı yayıncılardaki haberleri tek olayda toplanır. Başlık ve açıklamadaki kelime kökleri, nadir kelimelere daha çok ağırlık verilerek (TF-IDF) karşılaştırılır. Haberler 36 saat içinde, farklı yayıncılardan ve en az iki ortak başlık kelimeli olmalıdır. Önceden kaydedilmiş olaylar yeniden gruplanmaz.
 - **Kategori:** Önce haberin bağlantısına, sonra kaynağın kategorisine bakılır. İkisi de yoksa anahtar kelimelerle tahmin edilir, eşleşme yoksa Gündem seçilir.
@@ -112,10 +136,10 @@ Testler, adı `test` ile biten ayrı bir veritabanı ister ve tablolarını boş
 
 | Üye | Görev |
 | --- | --- |
-| Ezgi [Soyadı] | Backend ve API, oturum, tercihler ve gazete uçları |
-| [Ad Soyad] | Veritabanı ve haber verisi, Alembic, seed ve canlı haber toplama |
-| [Ad Soyad] | AI özeti ve entegrasyonu, kaynak bağlama ve servis durumları |
-| [Ad Soyad] | Gazete arayüzü ve uçtan uca doğrulama, masaüstü ve mobil akış |
+| [@ezgiscodess](https://github.com/ezgiscodess) | Backend ve API, oturum, tercihler ve gazete uçları |
+| [@aeyturak](https://github.com/aeyturak) | Veritabanı ve haber verisi, Alembic, seed ve canlı haber toplama |
+| [@FurkanAnc](https://github.com/FurkanAnc) | AI özeti ve entegrasyonu, kaynak bağlama ve servis durumları |
+| [@baryys](https://github.com/baryys) | Gazete arayüzü ve uçtan uca doğrulama, masaüstü ve mobil akış |
 
 ## Ders asistanlarına İngilizce bildirim taslağı
 
