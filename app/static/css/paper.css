@@ -175,8 +175,9 @@ figcaption a, .citations a, .status a { display: inline-flex; align-items: cente
 /* views/cards.js sets --category to one of the category colours. */
 .story-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--color-muted); font: 650 var(--text-xs)/var(--leading-snug) var(--font-sans); }
 .badge { border: 1px solid; padding-inline: var(--space-1); color: var(--category); font-size: var(--text-2xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.read .headline-link { color: var(--color-muted); }
 .publishers { margin-top: var(--space-2); color: var(--color-accent); font: 650 var(--text-xs)/var(--leading-snug) var(--font-sans); }
-.story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+.story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); }
 .story-actions .status { flex-basis: 100%; margin: 0; }
 .story-action { background: transparent; color: var(--color-muted); border: 0; padding: 0; font-size: var(--text-xs); text-decoration: underline; text-underline-offset: .2em; }
 .story-action[aria-pressed=true] { color: var(--color-accent); text-decoration: none; }

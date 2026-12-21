@@ -2,7 +2,9 @@
 
 import {api} from '../api.js';
 import {link, node, setStatus, status, timeNode, whileBusy} from '../dom.js';
+import {isRead} from '../read.js';
 import {categories, user} from '../session.js';
+import {share} from '../share.js';
 import {toast} from '../toast.js';
 
 // The photo of the demo stories, the only one whose content and licence are known here.
@@ -63,14 +65,18 @@ export function tint(element, slug) {
   return element;
 }
 
-// The line above a headline: category badge, a note, and the time of the newest source. No badge where the heading of
-// the section already names the category.
-export function storyMeta(story, {note, badge = true} = {}) {
+// The line above a headline: category badge, a note, and the time of the newest source. A `card` that the reader has
+// opened before is marked as read. No badge where the heading of the section already names the category.
+export function storyMeta(story, {card, note, badge = true} = {}) {
   const line = node('p', null, 'story-meta');
   if (badge) line.append(tint(node('span', categories[story.category], 'badge'), story.category));
   if (note) line.append(node('span', note));
   const times = story.sources.map((source) => Date.parse(source.published_at)).filter(Number.isFinite);
   if (times.length) line.append(timeNode(Math.max(...times), true));
+  if (card && isRead(story)) {
+    card.classList.add('read');
+    line.append(node('span', 'Okundu'));
+  }
   return line;
 }
 
@@ -91,9 +97,23 @@ function toggle(labels, pressed, send, done = () => {}) {
   return button;
 }
 
-// Save, like and hide. `card` is replaced by an undo line when the story is hidden.
+// #haber/… opens only for the owner of the edition, so the shared address is one that opens for others too: a demo
+// story for everyone, any other story for every signed-in reader.
+function shareButton(story) {
+  const button = node('button', 'Paylaş', 'story-action');
+  button.type = 'button';
+  button.onclick = () => whileBusy(button, () => share(story.title, storyPath(story, story.demo ? {} : null)));
+  return button;
+}
+
+// Save, like, hide and share; without an account only share. `card` is replaced by an undo line when the story is
+// hidden.
 export function storyActions(story, card) {
   const actions = node('div', null, 'story-actions');
+  if (!user) {
+    actions.append(shareButton(story));
+    return actions;
+  }
   const feedback = status('');
   const path = '/articles/' + story.article_id + '/interactions';
   const run = async (path, options) => {
@@ -142,13 +162,13 @@ export function storyActions(story, card) {
   } else {
     actions.append(toggle(['Gizle', 'Gizlendi · geri al'], story.hidden, hide));
   }
-  actions.append(feedback);
+  actions.append(shareButton(story), feedback);
   return actions;
 }
 
 export function article(story, edition, {className, badge} = {}) {
   const item = node('article', null, className);
-  item.append(storyMeta(story, {badge}), storyTitle(story, edition, 'h3'),
+  item.append(storyMeta(story, {card: item, badge}), storyTitle(story, edition, 'h3'),
     node('p', story.summary), publishers(story));
   if (user && edition?.id) item.append(storyActions(story, item));
   return item;

@@ -1,7 +1,7 @@
-// Story page: summary, photo, publisher sources, and the save, like and hide buttons.
+// Story page: summary, photo, publisher sources, and the save, like, hide and share buttons.
 
-import {documentView, link, node, renderSource, timeNode} from '../dom.js';
-import {user} from '../session.js';
+import {documentView, node, renderSource, timeNode} from '../dom.js';
+import {backLink} from '../navigation.js';
 import {figure, storyActions, storyMeta} from './cards.js';
 
 export function storyView(story, editionId, fromSaved) {
@@ -16,9 +16,8 @@ export function storyView(story, editionId, fromSaved) {
     if (source.summary && source.summary !== story.summary) item.append(node('p', source.summary));
     entries.append(item);
   }
-  view.append(entries);
-  if (user) view.append(storyActions(story));
-  view.append(fromSaved ? link('Kaydedilenlere dön', '#kaydedilenler')
-    : link('Gazeteye dön', editionId ? '#sayi/' + editionId : '#gazete'));
+  // The saved address is also the one that is shared, so it may be open without the story being on the saved list.
+  const fallback = editionId ? '#sayi/' + editionId : fromSaved && story.saved ? '#kaydedilenler' : '#gazete';
+  view.append(entries, storyActions(story), backLink(fallback));
   return view;
 }

@@ -64,7 +64,7 @@ export function newspaper(edition, category) {
   const layout = node('div');
   const front = node('div', null, 'front');
   const lead = node('article', null, 'lead');
-  lead.append(storyMeta(leadStory, {note: 'Manşet'}), storyTitle(leadStory, edition, 'h1'),
+  lead.append(storyMeta(leadStory, {card: lead, note: 'Manşet'}), storyTitle(leadStory, edition, 'h1'),
     node('p', leadStory.summary, 'dek'), publishers(leadStory));
   if (user && edition.id) lead.append(storyActions(leadStory, lead));
   lead.append(figure(leadStory, false) ?? '');
