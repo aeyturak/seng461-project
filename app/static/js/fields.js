@@ -4,7 +4,7 @@
 import {node, setStatus, status, whileBusy} from './dom.js';
 
 // The server counts characters. `length` and maxLength count an emoji twice, so neither of them is used.
-const size = (text) => [...text].length;
+export const size = (text) => [...text].length;
 
 function checkEmail(value) {
   if (!value) return 'E-posta adresinizi yazın.';
@@ -19,7 +19,7 @@ function checkPassword(value) {
 }
 
 // The label, hint and error are siblings of the input, so its name stays short; the hint and error describe it.
-function field(name, label, hint, check, options) {
+export function field(name, label, hint, check, options) {
   const box = node('div', null, 'field');
   const caption = node('label', label);
   const input = node('input');

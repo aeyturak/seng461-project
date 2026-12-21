@@ -1,44 +1,48 @@
 // Interests form: followed categories and keywords.
 
 import {api} from '../api.js';
-import {documentView, inputField, node, onSubmit, setStatus, status} from '../dom.js';
+import {documentView, node} from '../dom.js';
+import {fieldForm} from '../fields.js';
+import {keywordField} from '../keywords.js';
 import {navigate} from '../navigation.js';
 import {categories, setUser} from '../session.js';
 import {toast} from '../toast.js';
 
+// The server accepts at most 8 interests. There are 8 categories, so the reader cannot go over it.
+const LIMIT = 8;
+
+function categoryChips(interests) {
+  const box = node('fieldset');
+  const count = node('p', null, 'hint');
+  const chips = node('div', null, 'chips');
+  count.setAttribute('role', 'status');
+  for (const [slug, label] of Object.entries(categories)) {
+    const chip = node('label');
+    const input = node('input');
+    Object.assign(input, {type: 'checkbox', value: slug, checked: interests.includes(slug)});
+    chip.append(input, label);
+    chips.append(chip);
+  }
+  const selected = () => Array.from(chips.querySelectorAll(':checked'), (input) => input.value);
+  const report = () => { count.textContent = `${selected().length}/${LIMIT} seçili`; };
+  chips.addEventListener('change', report);
+  report();
+  box.append(node('legend', 'Takip ettiğiniz kategoriler'), count, chips);
+  return {box, selected, check: () => ''};
+}
+
 export function preferencesView(profile) {
   const view = documentView('İlgi Alanlarım');
-  const form = node('form', null, 'stack');
-  const fieldset = node('fieldset');
-  fieldset.append(node('legend', 'Takip ettiğiniz kategoriler'));
-  const choices = node('div', null, 'checks');
-  Object.entries(categories).forEach(([slug, label]) => {
-    const option = node('label');
-    const check = node('input');
-    Object.assign(check, {type: 'checkbox', value: slug, checked: profile.interests.includes(slug)});
-    option.append(check, ' ' + label);
-    choices.append(option);
+  const interests = categoryChips(profile.interests);
+  const keywords = keywordField(profile.keywords);
+  const form = fieldForm([interests, keywords], 'Kaydet ve gazeteyi aç', 'Kaydediliyor…', async () => {
+    setUser(await api('/preferences', {
+      method: 'PUT', body: {interests: interests.selected(), keywords: keywords.words}
+    }));
+    navigate('#gazete');
+    toast('İlgi alanlarınız kaydedildi.');
   });
-  fieldset.append(choices);
-  const [field, words] = inputField('Anahtar kelimeler (virgülle ayırın)', {
-    type: 'text', value: profile.keywords.join(', '), placeholder: 'Örn. Galatasaray, yapay zekâ'
-  });
-  const button = node('button', 'Kaydet ve gazeteyi aç');
-  const feedback = status('');
-  form.append(fieldset, field, button, feedback);
-  view.append(form);
-  onSubmit(form, button, async () => {
-    setStatus(feedback, '');
-    try {
-      setUser(await api('/preferences', {method: 'PUT', body: {
-        interests: Array.from(choices.querySelectorAll(':checked'), (option) => option.value),
-        keywords: words.value.split(',').map((word) => word.trim()).filter(Boolean)
-      }}));
-      navigate('#gazete');
-      toast('İlgi alanlarınız kaydedildi.');
-    } catch (error) {
-      setStatus(feedback, error.message, true);
-    }
-  });
+  view.append(node('p', 'Seçtiğiniz kategoriler ve anahtar kelimelerle ilgili haberler gazetenizde öne çıkar. ' +
+    'Seçim yapmazsanız haberler önem sırasına göre dizilir.'), form);
   return view;
 }
