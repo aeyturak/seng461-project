@@ -2,7 +2,7 @@
 
 import {aiAvailable, problemText, renderAnswer} from './answer.js';
 import {AI_TIMEOUT, api} from './api.js';
-import {editionName, link, node, setStatus, status} from './dom.js';
+import {editionName, link, node, setStatus, status, today} from './dom.js';
 import {size} from './fields.js';
 import {user} from './session.js';
 import {recall, remember} from './tab-store.js';
@@ -13,7 +13,7 @@ const LONGEST = 500;
 
 // Suggested questions. The server looks for their words in the headlines and summaries, all but the most general
 // ones, so they name the category and nothing else. There is none for "Gündem", which is one of the general words.
-const general = 'Bugünün gelişmeleri nelerdir?';
+const general = ({date}) => (date === today() ? 'Bugünün' : 'Günün') + ' gelişmeleri nelerdir?';
 const topics = {
   dunya: 'Dünyada neler oldu?', ekonomi: 'Ekonomide neler oldu?', spor: 'Spor haberleri neler?',
   saglik: 'Sağlıkta neler oldu?', teknoloji: 'Teknolojide neler oldu?', bilim: 'Bilimde neler oldu?',
@@ -106,6 +106,7 @@ export function setChatEdition(edition) {
   chatToggle.hidden = !edition;
   if (edition) {
     chatEdition.textContent = (edition.demo ? 'Demo · ' : '') + editionName(edition);
+    chatQuestion.placeholder = edition.date === today() ? 'Bugünün gündeminde ne var?' : 'Bu sayıda neler var?';
   }
 }
 
@@ -205,7 +206,7 @@ function textButton(label, run, className) {
 function suggest({edition, entries}) {
   const present = new Set(edition.stories.filter((story) => !story.hidden).map((story) => story.category));
   const wanted = [...present].filter((slug) => !user.interests.length || user.interests.includes(slug));
-  const questions = [general, ...wanted.map((slug) => topics[slug]).filter(Boolean).slice(0, 3)];
+  const questions = [general(edition), ...wanted.map((slug) => topics[slug]).filter(Boolean).slice(0, 3)];
   chatSuggestions.replaceChildren(...questions.filter((text) => !entries.some(({question}) => question === text))
     .map((text) => textButton(text, () => ask(text))));
 }
@@ -349,7 +350,7 @@ function shorten(list) {
 export function briefingPanel(edition) {
   const panel = node('section', null, 'brief');
   const body = node('div', null, 'brief-body');
-  const heading = node('h2', 'Günün Özeti');
+  const heading = node('h2', edition.date === today() ? 'Günün Özeti' : 'O Günün Özeti');
   heading.id = 'brief-title';
   panel.setAttribute('aria-labelledby', heading.id);
   const header = node('div', null, 'brief-header');
