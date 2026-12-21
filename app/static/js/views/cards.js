@@ -6,13 +6,18 @@ import {categories, user} from '../session.js';
 
 const photoPage = 'https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_Bosporus.jpg';
 
-export function figure(story) {
+// `lazy` for every photo but the lead one: the browser then loads it only when it is about to be seen.
+export function figure(story, lazy = true) {
   const frame = node('figure');
   const src = new URL(story.image_url, location.origin);
   if (src.origin !== location.origin && src.protocol !== 'https:') return frame;
   const image = node('img');
   image.alt = story.demo ? 'İstanbul Boğazı’nda kıyıya uzanan şehir manzarası' : story.title;
   image.referrerPolicy = 'no-referrer';
+  // The 9:4 crop of paper.css, so the browser reserves the space before the photo arrives.
+  image.width = 900;
+  image.height = 400;
+  if (lazy) image.loading = 'lazy';
   image.src = src.href;
   image.addEventListener('error', () => {
     image.remove();
