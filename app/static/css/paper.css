@@ -247,7 +247,22 @@ button[aria-busy=true] { cursor: progress; }
 .actions a { display: inline-flex; align-items: center; min-height: var(--tap-target); }
 .entries { list-style: none; padding: 0; }
 .entries li { border-top: 1px solid var(--color-rule); padding: var(--space-3) 0; }
-.entries time { display: block; }
+/* The publishers of a story. Their names are what the eye looks for, so they are set like small mastheads. */
+.sources { margin-top: var(--space-8); }
+.sources h2 { margin: 0; border-top: 3px solid var(--color-accent); padding-top: var(--space-3); font-size: var(--text-xl); line-height: var(--leading-tight); }
+.sources h2 + .hint { margin-top: var(--space-1); }
+.sources ul { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.sources li { border-top: 1px solid var(--color-rule); padding-bottom: var(--space-1); }
+.source { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-1) var(--space-3); padding-block: var(--space-3); }
+.source-name { font-size: var(--text-lg); font-weight: 800; line-height: var(--leading-tight); letter-spacing: -.02em; }
+.source time { color: var(--color-muted); font: 650 var(--text-xs)/var(--leading-snug) var(--font-sans); }
+.source > :is(a, span) { color: var(--color-ink-soft); font-size: var(--text-md); line-height: var(--leading-snug); text-decoration: none; }
+.source-name ~ :is(a, span) { grid-column: 1 / -1; }
+.source a > [aria-hidden] { color: var(--color-muted); }
+/* The whole row is the link, and gets its focus ring. */
+.source a::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--space-2)); }
+.source a:focus-visible { outline: none; }
+.source a:focus-visible::before { outline: var(--focus-ring); }
 .versions { margin-top: var(--space-3); color: var(--color-muted); font: var(--text-sm)/var(--leading-snug) var(--font-sans); }
 .status { font-size: var(--text-sm); margin-top: var(--space-2); color: var(--color-accent); }
 .status.error { border-left: 3px solid; padding-left: var(--space-2); font-weight: 650; }
@@ -382,6 +397,7 @@ html:has(#edition-chat:modal) { overflow: hidden; }
 @media (hover: hover) {
   a:not(.button):hover, .story-action:hover, .link-button:hover, .theme-options label:not(:has(:checked)):hover, .chips label:not(:has(:checked)):hover { color: var(--color-accent); }
   button:hover, .button:hover, #chat-toggle:hover .chat-icon::after { background: var(--color-accent-fill-hover); }
+  .source:has(a:hover) > *, .source a:hover > [aria-hidden] { color: var(--color-accent); }
   .story-action:hover, .link-button:hover { background: transparent; }
   .suggestions button:hover { background: var(--color-shade); color: var(--color-accent); }
 }
@@ -415,4 +431,10 @@ html:has(#edition-chat:modal) { overflow: hidden; }
   .sections, .story-grid { --column-gap: var(--space-9); }
   .story-grid > :last-child:nth-child(odd) { grid-column: auto; }
   .document { margin-block: var(--space-7); }
+  /* The sources stand beside the story, so they are in sight without scrolling. A long list stretches only the last
+     row, which is empty: the other six hold the parts of the story. */
+  .story { display: grid; grid-template: repeat(6, auto) 1fr / minmax(0, 2fr) minmax(0, 1fr); column-gap: clamp(var(--space-5), 3vw, var(--space-9)); max-width: none; }
+  .story > * { grid-column: 1; }
+  .story > a { justify-self: start; }
+  .story > .sources { grid-area: 1 / 2 / -1; margin-top: 0; }
 }
