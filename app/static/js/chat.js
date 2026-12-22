@@ -349,8 +349,17 @@ function shorten(list) {
   list.after(more);
 }
 
+// The panels on the front pages opened so far. A reader who comes back finds the panel as they left it, so the page has
+// the same height as then when navigation.js returns to their scroll position.
+const panels = new WeakMap();
+
 // "Günün Özeti": the AI briefing, shown above the lead story.
 export function briefingPanel(edition) {
+  const known = panels.get(edition);
+  if (known) {
+    known.load();
+    return known.panel;
+  }
   const panel = node('section', null, 'brief');
   const body = node('div', null, 'brief-body');
   const heading = node('h2', edition.date === today() ? 'Günün Özeti' : 'O Günün Özeti');
@@ -369,28 +378,44 @@ export function briefingPanel(edition) {
   ask.type = 'button';
   ask.onclick = () => openChat(ask);
   header.append(ask);
+  const waiting = status('Yapay zekâ özeti hazırlanıyor…');
+  body.append(waiting);
+  let answer = null;  // Once it is on screen, there is nothing left to load.
   const load = async () => {
-    body.replaceChildren(status('Yapay zekâ özeti hazırlanıyor…'));
+    if (answer) return;
+    const reply = document.createDocumentFragment();
+    let available = true;
+    let result = null;
     try {
-      if (!await aiAvailable()) {
-        ask.remove();
-        body.replaceChildren(node('p', 'Yapay zekâ bu sunucuda henüz etkin değil. Etkinleşince bu sayının ' +
+      available = await aiAvailable();
+      if (available) {
+        result = await loadBriefing(edition);
+        renderAnswer(reply, edition, result);
+        shorten(reply.querySelector('ul'));
+      } else {
+        reply.append(node('p', 'Yapay zekâ bu sunucuda henüz etkin değil. Etkinleşince bu sayının ' +
           'kaynaklı özeti burada görünecek.'));
-        return;
       }
-      const result = await loadBriefing(edition);
-      body.replaceChildren();
-      renderAnswer(body, edition, result);
-      shorten(body.querySelector('ul'));
     } catch (error) {
-      body.replaceChildren(status(problemText(error), true));
-      if (error.status === 429) return;  // The hourly limit: the message says how long to wait.
-      const retry = node('button', 'Tekrar dene');
-      retry.type = 'button';
-      retry.onclick = load;
-      body.append(retry);
+      reply.append(status(problemText(error), true));
+      if (error.status !== 429) {  // At the hourly limit the message says how long to wait.
+        const retry = node('button', 'Tekrar dene');
+        retry.type = 'button';
+        retry.onclick = () => {
+          body.replaceChildren(waiting);
+          load();
+        };
+        reply.append(retry);
+      }
     }
+    // The reader has left the page. The panel stays as they saw it, and is filled when they come back.
+    if (!panel.isConnected) return;
+    if (!available) ask.remove();
+    else if (!ask.isConnected) header.append(ask);
+    body.replaceChildren(reply);
+    answer = result;
   };
   load();
+  panels.set(edition, {panel, load});
   return panel;
 }
