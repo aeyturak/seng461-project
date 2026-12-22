@@ -58,7 +58,8 @@ function show(view, title) {
   const heading = content.querySelector('h1');
   document.title = (title ?? heading.textContent) + ' — MyDaily AI';
   if (shown) {
-    const followed = left && [...content.querySelectorAll('a')].find((anchor) => anchor.hash === left);
+    // The last one: the briefing above the stories may link to the same story as its card.
+    const followed = left && [...content.querySelectorAll('a')].findLast((anchor) => anchor.hash === left);
     if (!followed) heading.tabIndex = -1;
     (followed || heading).focus({preventScroll: true});
   }
