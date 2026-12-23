@@ -22,6 +22,17 @@ FEED = """<?xml version="1.0" encoding="UTF-8"?>
 </channel></rss>"""
 
 
+def test_newsdata_publishers_get_the_rss_name(monkeypatch):
+    names = ["Haberturk", "Sozcu", "CNN TURK", "Dünya Gazetesi", "Kocaeli Gazetesi", "Haber 7", None]
+    results = [{"title": f"Haber {number}", "link": f"https://example.test/{number}", "source_name": name}
+               for number, name in enumerate(names)]
+    monkeypatch.setenv("NEWS_API_KEY", "test")
+    monkeypatch.setattr(fetcher.requests, "get", lambda *args, **options: SimpleNamespace(
+        status_code=200, json=lambda: {"status": "success", "results": results}))
+    assert [article["source"] for article in fetcher.fetch_newsdata()] == [
+        "Habertürk", "Sözcü", "CNN Türk", "Dünya", "Kocaeli Gazetesi", "Haber 7", "NewsData.io"]
+
+
 def test_html_codes_are_decoded_and_notices_are_skipped(monkeypatch):
     response = SimpleNamespace(content=FEED.encode(), raise_for_status=lambda: None)
     monkeypatch.setattr(fetcher.requests, "get", lambda *args, **kwargs: response)
