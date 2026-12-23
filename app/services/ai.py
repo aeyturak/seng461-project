@@ -678,8 +678,10 @@ def answer_with_sources(question, sources, max_items=5, limit=12, retrieve=True,
     limitation = data.get("limitation") if isinstance(data, dict) else None
     if not isinstance(limitation, str) or not limitation.strip():
         limitation = None
-    if dropped or not items:
+    if not items:
         limitation = limitation or "Bu sayının kaynaklarıyla doğrulanabilir bir yanıt verilemedi."
+    elif dropped:
+        limitation = limitation or "Kaynağı doğrulanamayan maddeler çıkarıldı."
     return items, limitation
 
 

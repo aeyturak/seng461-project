@@ -46,6 +46,16 @@ def test_category_question_reaches_the_model(login, model):
     assert wanted and all(f"Haber {story['id']} " in model[0][1]["content"] for story in wanted)
 
 
+@pytest.mark.parametrize("reply, count, note", [
+    ('{"items": [{"text": "Özet", "sources": [1]}, {"text": "Kaynaksız", "sources": []}]}', 1, "çıkarıldı"),
+    ('{"items": [{"text": "Kaynaksız", "sources": []}]}', 0, "yanıt verilemedi"),
+    ('{"items": [{"text": "Özet", "sources": [1]}]}', 1, None)])
+def test_note_says_what_is_missing(monkeypatch, reply, count, note):
+    monkeypatch.setattr(ai, "_chat", lambda messages, **options: reply)
+    items, limitation = ai.answer_with_sources("Neler oldu?", [{"event_id": 1, "title": "Haber", "summary": "Özet"}])
+    assert len(items) == count and (note in limitation if note else limitation is None)
+
+
 def test_briefing_is_stored_once(login, model):
     client = login()
     path = f"editions/{client.get('editions/today').json()['id']}/briefing"
