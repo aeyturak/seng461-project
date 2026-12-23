@@ -15,11 +15,18 @@ def configured():
 
 
 def edition_sources(stories):
-    """Sayidaki haberlerin kaynaklarini gazete sirasiyla tek listeye cevirir."""
-    return [
-        {**source, "event_id": story["id"], "category": story["category"]}
-        for story in stories for source in story["sources"] if source.get("summary")
-    ]
+    """Sayidaki haberlerin kaynaklarini gazete sirasiyla tek listeye cevirir.
+    Modele listenin ilk 12 kaynagi gider. Her haberin ilk iki kaynagi one alinir, kalanlar
+    sona eklenir; yoksa cok kaynakli tek bir haber listeyi doldurur."""
+    first, rest = [], []
+    for story in stories:
+        sources = [
+            {**source, "event_id": story["id"], "category": story["category"]}
+            for source in story["sources"] if source.get("summary")
+        ]
+        first += sources[:2]
+        rest += sources[2:]
+    return first + rest
 
 
 def _run(stories, question, retrieve):
