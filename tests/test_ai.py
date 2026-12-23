@@ -56,6 +56,20 @@ def test_note_says_what_is_missing(monkeypatch, reply, count, note):
     assert len(items) == count and (note in limitation if note else limitation is None)
 
 
+def test_one_story_does_not_fill_the_answer(model):
+    def story(number, count):
+        return {"id": number, "category": "gundem", "sources": [
+            {"publisher": f"Yayıncı {i}", "title": f"Haber {number}", "summary": "Özet"} for i in range(count)]}
+    stories = [story(1, 17), story(2, 1), story(3, 3), story(4, 2), story(5, 2), story(6, 2), story(7, 2)]
+    edition_ai.briefing(stories)
+    edition_ai.summarize(stories, "Bugün neler oldu?")
+    edition_ai.briefing(stories[:1])
+    briefing, question, only_one = (messages[1]["content"] for messages in model)
+    for sent in (briefing, question):
+        assert [sent.count(f"Haber {number} ·") for number in range(1, 8)] == [2, 1, 2, 2, 2, 2, 1]
+    assert only_one.count("Haber 1 ·") == 12  # With a single story there is room for its other sources.
+
+
 def test_briefing_is_stored_once(login, model):
     client = login()
     path = f"editions/{client.get('editions/today').json()['id']}/briefing"
