@@ -50,6 +50,13 @@ def test_keywords_match_every_i(login, keyword, title):
     assert client.post("editions/today").json()["stories"][0]["title"] == title  # The oldest one, but with the keyword.
 
 
+def test_browser_checks_for_new_files(anonymous):
+    for path, expected in (("/", "no-cache"), ("/static/js/main.js", "no-cache"), ("/api/v1/demo", "no-store")):
+        assert anonymous.get("http://testserver" + path).headers["Cache-Control"] == expected
+    files = "http://testserver/static/js/main.js"
+    assert anonymous.get(files, headers={"If-None-Match": anonymous.get(files).headers["ETag"]}).status_code == 304
+
+
 def test_other_readers_edition_is_hidden(login):
     edition = login().get("editions/today").json()
     assert login("ekonomi").get(f"editions/{edition['id']}").status_code == 404
