@@ -9,6 +9,8 @@ Python 3.11+ ve çalışan bir PostgreSQL sunucusu gerekir. Aşağıdaki örnekl
 macOS ve Linux:
 
 ```sh
+git clone https://github.com/aeyturak/seng461-project.git
+cd seng461-project
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -22,6 +24,8 @@ uvicorn app.main:app --reload
 Windows (PowerShell):
 
 ```powershell
+git clone https://github.com/aeyturak/seng461-project.git
+cd seng461-project
 py -3 -m venv .venv
 Set-ExecutionPolicy -Scope Process Bypass
 .\.venv\Scripts\Activate.ps1
@@ -218,25 +222,6 @@ Testler, adı `test` ile biten ayrı bir veritabanı ister ve tablolarını boş
 | [@aeyturak](https://github.com/aeyturak) | Veritabanı ve haber verisi, Alembic, seed ve canlı haber toplama |
 | [@FurkanAnc](https://github.com/FurkanAnc) | AI özeti ve entegrasyonu, kaynak bağlama ve servis durumları |
 | [@baryys](https://github.com/baryys) | Gazete arayüzü ve uçtan uca doğrulama, masaüstü ve mobil akış |
-
-## Ders asistanlarına İngilizce bildirim taslağı
-
-**Subject — SENG 461 project topic and team | MyDaily AI**
-
-Dear SENG 461 Teaching Assistants,
-
-Our team would like to register **MyDaily AI** as our term project. It is a personalized daily newspaper that groups coverage of the same event from multiple publishers. Readers can select their interests, browse and save stories, and request a short Turkish briefing with source links based on the edition they are reading.
-
-Our team members and responsibilities are:
-
-- Ezgi [Last name], [Student ID] — Backend and REST API
-- [Full name], [Student ID] — Database and news ingestion
-- [Full name], [Student ID] — AI summarization and integration
-- [Full name], [Student ID] — Newspaper interface and end-to-end verification
-
-Best regards,
-
-The MyDaily AI team
 
 ## Git iş akışı
 
