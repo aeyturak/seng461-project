@@ -21,6 +21,31 @@ def test_general_question_uses_the_top_stories():
     assert ai.find_relevant("Bugünkü maç ne zaman?", articles, 8) == [articles[-1]]
 
 
+def test_question_about_a_category_finds_its_stories():
+    def source(event, category, title):
+        return {"event_id": event, "category": category, "title": title, "description": ""}
+    sources = [source(1, "teknoloji", "Bilim fuarında robot"), *[source(2, "bilim", "Yeni gezegen bulundu")] * 5,
+               source(3, "bilim", "Kutuplarda buz eridi"), source(4, "spor", "Derbi berabere bitti"),
+               source(5, "kultur-sanat", "Yeni sergi açıldı")]
+
+    def events(question, limit=12):
+        return {article["event_id"] for article in ai.find_relevant(question, sources, limit)}
+    assert events("Bilimde neler oldu?") == {1, 2, 3}
+    assert events("Bilimde neler oldu?", 4) == {1, 2, 3}  # The five sources of story 2 leave room for story 3.
+    assert events("Sporda neler oldu?") == {4}
+    assert events("Sanatta neler oldu?") == {5}
+    assert events("Gündemde neler var?") == {1, 2, 3, 4, 5}  # A general question, not one about a category.
+
+
+def test_category_question_reaches_the_model(login, model):
+    client = login()
+    edition = client.get("editions/today").json()
+    wanted = [story for story in edition["stories"] if story["category"] == "ekonomi"]
+    body = {"edition_id": edition["id"], "version": edition["version"], "question": "Ekonomide neler oldu?"}
+    assert client.post("ai/ask", json=body).status_code == 200
+    assert wanted and all(f"Haber {story['id']} " in model[0][1]["content"] for story in wanted)
+
+
 def test_briefing_is_stored_once(login, model):
     client = login()
     path = f"editions/{client.get('editions/today').json()['id']}/briefing"

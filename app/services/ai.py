@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timezone
 
 import requests
@@ -526,6 +527,12 @@ GENERAL_STEMS = set("bugün günün günde dünkü geliş neler öneml başlı �
                     "hangi haber olay olayı bana sayı sayıd gazet".split())
 
 
+# Kategori adlarinin ilk 5 harfi, Turkce harfli ve harfsiz: "sağlı" ve "sagli", "kültü" ve "sanat"...
+# "Gündem" yok: "Gündemde ne var?" bir kategoriyi degil, gazetenin tamamini soran genel bir sorudur.
+CATEGORY_STEMS = {slug: tuple({word[:5] for word in f"{slug}-{tr_lower(label)}".split("-")})
+                  for slug, label in CATEGORY_LABELS.items() if slug != "gundem"}
+
+
 def _keywords(text):
     words = re.findall(r"\w+", tr_lower(text))
     return [w for w in words if len(w) > 2 and w not in STOPWORDS]
@@ -533,18 +540,23 @@ def _keywords(text):
 
 def find_relevant(question, articles, limit=8):
     """Soruyla en cok kelime ortak olan haberleri bulur (basit arama, embedding gerekmez).
-    Kelimenin ilk 5 harfine bakiyoruz ki 'ekonomisi' ile 'ekonomi' eslessin."""
+    Kelimenin ilk 5 harfine bakiyoruz ki 'ekonomisi' ile 'ekonomi' eslessin.
+    Soruda haberin kategorisi geciyorsa ("Bilimde neler oldu?") o da bir eslesme sayilir.
+    Esit eslesenlerde her olayin ilk iki kaynagi one gecer; cok kaynakli tek bir olay listeyi doldurmasin."""
     stems = {w[:5] for w in _keywords(question)} - GENERAL_STEMS
     if not stems:
         return articles[:limit]
-    scored = []
+    scored, seen = [], Counter()
     for article in articles:
         text_stems = {w[:5] for w in _keywords(article_text(article))}
         overlap = len(stems & text_stems)
+        overlap += any(stem.startswith(CATEGORY_STEMS.get(article.get("category"), ())) for stem in stems)
         if overlap:
-            scored.append((overlap, article))
-    scored.sort(key=lambda pair: pair[0], reverse=True)
-    return [a for _, a in scored[:limit]]
+            event = article.get("event_id")
+            scored.append((overlap, event is None or seen[event] < 2, article))
+            seen[event] += 1
+    scored.sort(key=lambda row: row[:2], reverse=True)
+    return [row[2] for row in scored[:limit]]
 
 
 ASK_PROMPT = """Sen bir haber asistanısın. Kullanıcının sorusunu SADECE aşağıdaki numaralı haberlere
@@ -625,7 +637,8 @@ def answer_with_sources(question, sources, max_items=5, limit=12, retrieve=True,
 
     if retrieve:
         # find_relevant baslik + aciklamaya bakar; kaynak ozetini aciklama olarak veriyoruz
-        wrapped = [{"title": s.get("title"), "description": s.get("summary"), "_source": s} for s in usable]
+        wrapped = [{"title": s.get("title"), "description": s.get("summary"), "category": s.get("category"),
+                    "event_id": s.get("event_id"), "_source": s} for s in usable]
         chosen = [w["_source"] for w in find_relevant(question, wrapped, limit)] or usable[:limit]
     else:
         chosen = usable[:limit]
