@@ -11,6 +11,12 @@ FRONT_PAGE = 24  # The reader's top stories; newspaper.js shows this many on the
 PER_CATEGORY = 9  # Every category page gets at least this many stories, if there are enough.
 
 
+def fold(text):
+    """Text for finding a keyword in it. I, ı, İ and i are one letter here, so "istanbul" finds "İstanbul" and "intel"
+    finds "Intel"."""
+    return text.casefold().replace("\u0307", "").replace("ı", "i")  # casefold() writes İ as i and U+0307, a dot.
+
+
 def story_snapshot(event, articles, preferred=None):
     lead = preferred or max(articles, key=lambda article: (article.importance, -article.id))
     return {
@@ -66,8 +72,8 @@ def make_edition(db, user, day, force=False):
 
     def rank(group):
         event = group[0].event
-        content = " ".join([event.title, *(article.summary for article in group)]).casefold()
-        keyword_matches = sum(word.casefold() in content for word in user.keywords)
+        content = fold(" ".join([event.title, *(article.summary for article in group)]))
+        keyword_matches = sum(fold(word) in content for word in user.keywords)
         newest = max((article.published_at if article.published_at.tzinfo else
                       article.published_at.replace(tzinfo=timezone.utc)).timestamp() for article in group)
         return (event.category in interests, keyword_matches,
