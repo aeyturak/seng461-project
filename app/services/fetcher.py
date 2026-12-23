@@ -12,6 +12,7 @@ import html
 import os
 import re
 import sys
+import unicodedata
 from calendar import timegm
 from datetime import datetime, timezone
 from urllib.parse import unquote, urlsplit
@@ -204,6 +205,16 @@ def fetch_rss(source):
     return articles
 
 
+def name_key(name):
+    """Yayinci adini karsilastirmak icin: "Habertürk" ve "Haberturk", "Dünya" ve "Dünya Gazetesi" ayni sonucu verir."""
+    letters = unicodedata.normalize("NFKD", name.casefold().replace("ı", "i"))  # "ü" -> "u" ve ayri bir isaret
+    return "".join(letter for letter in letters if letter.isalnum()).removesuffix("gazetesi")
+
+
+# NewsData.io bazi adlari baska yaziyor. RSS'teki adi kullaniyoruz ki ayni yayinci iki kez gorunmesin.
+PUBLISHER_NAMES = {name_key(source["name"]): source["name"] for source in RSS_SOURCES}
+
+
 def fetch_newsdata():
     """NewsData.io API'den Turkce haberleri ceker. Key yoksa bos liste dondurur.
     Ucretsiz planda istek basina 10 haber gelir, haber metni (content) gelmez."""
@@ -226,10 +237,11 @@ def fetch_newsdata():
         published = item.get("pubDate")  # ornek: 2026-12-12 10:30:00 (UTC)
         # NewsData birden fazla kategori verebiliyor (ornek: ["business", "top"]), ilk bilineni aliyoruz
         categories = [NEWSDATA_CATEGORIES[c] for c in item.get("category") or [] if c in NEWSDATA_CATEGORIES]
+        publisher = item.get("source_name") or "NewsData.io"
         articles.append(make_article(
             title=item.get("title"),
             url=item.get("link"),
-            source=item.get("source_name") or "NewsData.io",
+            source=PUBLISHER_NAMES.get(name_key(publisher), publisher),
             published_at=datetime.strptime(published, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc) if published else None,
             description=shorten(clean_html(item.get("description"))),
             image_url=item.get("image_url"),

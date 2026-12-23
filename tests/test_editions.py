@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from app.services.import_news import import_articles
 
 
@@ -32,6 +34,27 @@ def test_today_takes_live_news_of_the_last_24_hours(login):
         for hours in (23.5, 25)])
     titles = [story["title"] for story in client.post("editions/today").json()["stories"]]
     assert ("23.5 saat önceki haber" in titles, "25 saat önceki haber" in titles) == (True, False)
+
+
+@pytest.mark.parametrize("keyword, title", [
+    ("istanbul", "İstanbul'da metro hattı açıldı"), ("ışık", "Işık kirliliği arttı"), ("İKLİM", "Yeni iklim raporu"),
+    ("instagram", "Instagram yeni özelliğini tanıttı"), ("IPHONE", "iPhone satışları açıklandı")])
+def test_keywords_match_every_i(login, keyword, title):
+    client = login()
+    now = datetime.now(timezone.utc)
+    import_articles([
+        {"title": name, "url": f"https://example.test/{number}", "source": "Kaynak", "description": "",
+         "published_at": now - timedelta(minutes=number), "image_url": None, "category": "teknoloji"}
+        for number, name in enumerate(["Yeni robot tanıtıldı", "Oyun fuarı başladı", title])])
+    client.put("preferences", json={"interests": ["teknoloji"], "keywords": [keyword]})
+    assert client.post("editions/today").json()["stories"][0]["title"] == title  # The oldest one, but with the keyword.
+
+
+def test_browser_checks_for_new_files(anonymous):
+    for path, expected in (("/", "no-cache"), ("/static/js/main.js", "no-cache"), ("/api/v1/demo", "no-store")):
+        assert anonymous.get("http://testserver" + path).headers["Cache-Control"] == expected
+    files = "http://testserver/static/js/main.js"
+    assert anonymous.get(files, headers={"If-None-Match": anonymous.get(files).headers["ETag"]}).status_code == 304
 
 
 def test_other_readers_edition_is_hidden(login):

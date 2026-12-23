@@ -42,10 +42,11 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 @app.middleware("http")
-async def prevent_personal_cache(request, call_next):
+async def cache_headers(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/api/v1/"):
-        response.headers["Cache-Control"] = "no-store"
+    # Personal answers are never stored. For the page and its files the browser asks each time whether its copy is
+    # still current, so after an update it does not mix old and new files.
+    response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/v1/") else "no-cache"
     return response
 
 

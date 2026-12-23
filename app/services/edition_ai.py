@@ -17,7 +17,7 @@ def configured():
 def edition_sources(stories):
     """Sayidaki haberlerin kaynaklarini gazete sirasiyla tek listeye cevirir."""
     return [
-        {**source, "event_id": story["id"]}
+        {**source, "event_id": story["id"], "category": story["category"]}
         for story in stories for source in story["sources"] if source.get("summary")
     ]
 

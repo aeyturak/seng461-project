@@ -129,7 +129,7 @@ Sürümler, kodun kullandığı en yeni özelliklerden (`light-dark()`, `Object.
 
 ### Frontend mimarisi
 
-- **Saf HTML, CSS ve JavaScript.** Kütüphane, framework, npm paketi ve derleme adımı yoktur. Dosyalar yazıldıkları hâliyle servis edilir; değişikliği görmek için sayfayı yenilemek yeter (eski dosya kalırsa `Ctrl+F5`).
+- **Saf HTML, CSS ve JavaScript.** Kütüphane, framework, npm paketi ve derleme adımı yoktur. Dosyalar yazıldıkları hâliyle servis edilir; değişikliği görmek için sayfayı yenilemek yeter.
 - **Tek sayfa.** `app/templates/index.html` iskelettir. `router.js` adresin `#` sonrasını okur (`#gazete`, `#haber/12/3`) ve ilgili görünümü çizer.
 - **ES modülleri.** Giriş noktası `main.js`'tir. Yeni bir modül `index.html` içindeki `modulepreload` listesine de eklenir.
 - **Backend bağlantısı.** Bütün veri `fetch` ile `/api/v1` JSON uçlarından gelir. İstekler, hata mesajları ve zaman aşımı `api.js`'te toplanır. Oturum `HttpOnly` çerezdedir, JavaScript onu okumaz.
